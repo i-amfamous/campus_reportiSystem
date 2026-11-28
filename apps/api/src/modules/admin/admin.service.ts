@@ -21,6 +21,21 @@ export interface RequestMeta {
   userAgent?: string | undefined;
 }
 
+/**
+ * A super administrator's account can only be managed by another super
+ * administrator. Without this check an ADMIN can reset the password of a
+ * super administrator, revoke their sessions and take over the role.
+ */
+export function assertCanManageUser(
+  auth: AuthContext,
+  target: { roles: Array<{ role: { name: string } }> },
+): void {
+  const isSuperAdmin = target.roles.some((entry) => entry.role.name === 'SUPER_ADMIN');
+  if (isSuperAdmin && !auth.roles.includes('SUPER_ADMIN')) {
+    throw forbidden('Only a super administrator can manage a super administrator.');
+  }
+}
+
 /** Writes an audit record for a privileged action (PRD §19). */
 export async function writeAudit(
   auth: AuthContext,
@@ -265,6 +280,7 @@ export async function updateUserRole(
     include: { roles: { include: { role: true } } },
   });
   if (!target) throw notFound('User not found.');
+  assertCanManageUser(auth, target);
 
   if (auth.permissions.has('user:manage:department') && !auth.permissions.has('user:role:assign')) {
     const scope = auth.departments.some(
@@ -283,6 +299,11 @@ export async function updateUserRole(
   await prisma.$transaction(async (tx) => {
     // Staff roles are scoped by department; only the STUDENT role is global.
     if (role === 'STUDENT') {
+      // A student must not retain department-scoped staff access.
+      await tx.departmentMembership.updateMany({
+        where: { userId, isActive: true },
+        data: { isActive: false },
+      });
       await tx.userRole.deleteMany({
         where: {
           userId,
@@ -293,6 +314,17 @@ export async function updateUserRole(
         data: { userId, roleId: roleRecord.id, grantedById: auth.userId },
       });
     } else {
+      // Moving somebody to another department (or to a system-wide role)
+      // must end their old membership, otherwise they keep stale access to
+      // the previous department's queue and analytics.
+      await tx.departmentMembership.updateMany({
+        where: {
+          userId,
+          isActive: true,
+          ...(departmentId ? { departmentId: { not: departmentId } } : {}),
+        },
+        data: { isActive: false },
+      });
       // Granting a staff role replaces the student's role: a user is either a
       // student or staff, never both.
       await tx.userRole.deleteMany({
@@ -337,6 +369,7 @@ export async function resetUserPassword(
   }
   const target = await prisma.user.findUnique({ where: { id: userId }, include: { roles: { include: { role: true } } } });
   if (!target) throw notFound('User not found.');
+  assertCanManageUser(auth, target);
   if (target.id === auth.userId)
     throw badRequest('You cannot reset the password of your own account.');
 
@@ -398,8 +431,12 @@ export async function updateUserStatus(
   if (!auth.permissions.has('user:manage')) {
     throw forbidden('You are not authorised to change account status.');
   }
-  const target = await prisma.user.findUnique({ where: { id: userId } });
+  const target = await prisma.user.findUnique({
+    where: { id: userId },
+    include: { roles: { include: { role: true } } },
+  });
   if (!target) throw notFound('User not found.');
+  assertCanManageUser(auth, target);
   if (target.id === auth.userId)
     throw badRequest('You cannot change the status of your own account.');
 

@@ -32,9 +32,9 @@ npm run prisma:deploy                    # applies the migrations
 npm run seed                             # roles, departments, categories, super admin
 ```
 
-The seed script prints the bootstrap super-administrator credentials. Change
-`BOOTSTRAP_ADMIN_PASSWORD` in `.env` before seeding anything you intend to
-keep.
+The bootstrap super-administrator credentials come from `BOOTSTRAP_ADMIN_EMAIL`
+and `BOOTSTRAP_ADMIN_PASSWORD` in `.env`; the seed does not print secrets. Change
+`BOOTSTRAP_ADMIN_PASSWORD` before seeding anything you intend to keep.
 
 ### 1.3 Running the three processes
 
@@ -122,15 +122,19 @@ on as soon as the site is reachable over HTTPS.
 worker and the web application:
 
 ```bash
-cp .env.example .env      # set SESSION_SECRET, DATABASE_URL, APP_URL, CORS_ORIGINS
+cp .env.example .env      # set SESSION_SECRET and BOOTSTRAP_ADMIN_EMAIL/PASSWORD
 docker compose up -d --build
 docker compose exec api npx prisma migrate deploy
 docker compose exec api npm run seed:prod
 docker compose ps
 ```
 
-The compose file mounts the attachment storage as a named volume so that
-attachments survive a container rebuild.
+The compose file publishes the web app on `http://localhost:8080` and uses
+`COMPOSE_APP_URL`, `COMPOSE_API_URL` and `COMPOSE_CORS_ORIGINS` for that origin,
+so local-development values in `.env` do not leak into the containerised demo.
+Set them explicitly when serving the site on a different host or port.
+Attachments and backups are named volumes so that they survive a container
+rebuild.
 
 `npm run seed:prod` runs the compiled seed (`dist/seed.js`). In a checkout
 without a build, `npm run seed` runs the same seed through `tsx`.

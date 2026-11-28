@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import type { User } from '@prisma/client';
 import { normalizeEmail } from '@campus-resolve/shared';
 import type { UpdateProfileInput } from '@campus-resolve/shared';
@@ -28,7 +29,7 @@ const LOCK_DURATION_MS = 15 * 60_000;
 function generateOtp(): string {
   let otp = '';
   for (let i = 0; i < 6; i += 1) {
-    otp += String(Math.floor(Math.random() * 10));
+    otp += String(randomInt(0, 10));
   }
   return otp;
 }
@@ -202,6 +203,7 @@ export interface LoginResult {
   sessionToken: string;
   csrfToken: string;
   expiresAt: Date;
+  mustChangePassword: boolean;
 }
 
 export async function login(
@@ -253,9 +255,12 @@ export async function login(
     );
   }
 
+  // Keep the forced-change flag until changePassword() clears it. Clearing it
+  // here made the prompt advisory: a temporary password could be used for any
+  // endpoint immediately after sign-in.
   await prisma.user.update({
     where: { id: user.id },
-    data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: clock.now(), mustChangePassword: false },
+    data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: clock.now() },
   });
 
   const session = await createSession(user.id, meta);
@@ -388,7 +393,13 @@ export async function changePassword(
   const passwordHash = await hashPassword(newPassword);
   await prisma.user.update({
     where: { id: userId },
-    data: { passwordHash, failedLoginCount: 0, lockedUntil: null, mustChangePassword: false },
+    data: {
+      passwordHash,
+      failedLoginCount: 0,
+      lockedUntil: null,
+      mustChangePassword: false,
+      accountStatus: user.accountStatus === 'MUST_CHANGE_PASSWORD' ? 'ACTIVE' : user.accountStatus,
+    },
   });
 }
 

@@ -129,12 +129,17 @@ async function syncRolesAndPermissions(): Promise<void> {
   for (const role of ROLES) {
     const roleRecord = await prisma.role.findUniqueOrThrow({ where: { name: role } });
     const keys: PermissionKey[] = [...ROLE_PERMISSIONS[role]];
-    await prisma.rolePermission.deleteMany({ where: { roleId: roleRecord.id } });
     for (const key of keys) {
       const permission = permissionByKey.get(key);
       if (!permission) continue;
-      await prisma.rolePermission.create({
-        data: { roleId: roleRecord.id, permissionId: permission.id },
+      // Upsert so re-running the seed never discards grants added by an
+      // administrator through the UI.
+      await prisma.rolePermission.upsert({
+        where: {
+          roleId_permissionId: { roleId: roleRecord.id, permissionId: permission.id },
+        },
+        create: { roleId: roleRecord.id, permissionId: permission.id },
+        update: {},
       });
     }
   }
@@ -216,14 +221,24 @@ async function seedAcademicPeriod(): Promise<void> {
 }
 
 async function seedSuperAdministrator(): Promise<void> {
-  const email = (process.env.BOOTSTRAP_ADMIN_EMAIL ?? 'amoswnganbe@gmail.com').toLowerCase();
+  const email = (process.env.BOOTSTRAP_ADMIN_EMAIL ?? 'admin@campusresolve.edu.gh').toLowerCase();
   const password = process.env.BOOTSTRAP_ADMIN_PASSWORD ?? 'ChangeMe!2026';
   const fullName = process.env.BOOTSTRAP_ADMIN_NAME ?? 'Platform Super Administrator';
 
   const superAdminRole = await prisma.role.findUniqueOrThrow({ where: { name: 'SUPER_ADMIN' } });
 
-  const existing = await prisma.user.findUnique({ where: { email } });
+  const existing = await prisma.user.findUnique({
+    where: { email },
+    include: { roles: { include: { role: true } } },
+  });
   if (existing) {
+    // Never turn an existing student account into an administrator just
+    // because somebody reused the bootstrap address.
+    if (existing.roles.some((entry) => entry.role.name === 'STUDENT')) {
+      throw new Error(
+        'BOOTSTRAP_ADMIN_EMAIL belongs to an existing student account. Choose a different address.',
+      );
+    }
     await prisma.userRole.upsert({
       where: { userId_roleId: { userId: existing.id, roleId: superAdminRole.id } },
       create: { userId: existing.id, roleId: superAdminRole.id },

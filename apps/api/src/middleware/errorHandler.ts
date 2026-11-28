@@ -93,24 +93,27 @@ export function errorHandler(
     }
   }
 
-  const status =
+  // Anything that is not an AppError (or one of the cases handled above) is
+  // an unexpected failure. Never reflect a driver/library status or code such
+  // as Prisma P2023 to the client; keep those details in the server log.
+  const status = 500;
+  const code = 'INTERNAL_ERROR';
+  const originalStatus =
     typeof (error as { status?: number })?.status === 'number'
       ? (error as { status: number }).status
-      : 500;
-  const code =
+      : undefined;
+  const originalCode =
     typeof (error as { code?: string })?.code === 'string'
       ? (error as { code: string }).code
-      : 'INTERNAL_ERROR';
-  const message =
-    status === 429
-      ? 'Too many requests. Please try again later.'
-      : 'An unexpected error occurred. The incident has been logged.';
+      : undefined;
+  const message = 'An unexpected error occurred. The incident has been logged.';
 
   logger.error('Unhandled request error', {
     method: req.method,
     path: req.path,
     status,
-    code,
+    originalStatus,
+    originalCode,
     message: error instanceof Error ? error.message : String(error),
     stack: error instanceof Error ? error.stack : undefined,
     requestId: req.requestId,

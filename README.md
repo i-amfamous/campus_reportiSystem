@@ -95,7 +95,7 @@ campus-resolve/
 ```bash
 npm install
 node scripts/local-postgres.mjs start
-cp .env.example .env            # then set SESSION_SECRET
+cp .env.example .env            # set SESSION_SECRET and BOOTSTRAP_ADMIN_*
 npm run prisma:generate
 npm run prisma:deploy
 npm run seed
@@ -109,8 +109,9 @@ npm run dev:web      # Web app on http://localhost:5173
 npm run dev:worker   # reminders, escalation and email delivery
 ```
 
-The seed script prints the bootstrap super-administrator credentials. Register
-a student at `http://localhost:5173/register` with an institutional address to
+The bootstrap super administrator is created from `BOOTSTRAP_ADMIN_EMAIL` and
+`BOOTSTRAP_ADMIN_PASSWORD` in `.env` (`npm run reset:credentials` changes them
+later). Register a student at `http://localhost:5173/register` with an institutional address to
 try the student flow. Staff accounts are created by an administrator: the
 invitation email carries a link to `http://localhost:5173/staff-invitation`,
 where the invitee chooses their own password and the account becomes active.
@@ -289,8 +290,8 @@ is never told that a report is finished unless a member of staff recorded it.
 ## Testing
 
 ```bash
-npm run test:api    # 78 API tests: auth, tickets, authorisation, reminders, admin
-npm run test:web    # 7 web tests: forms, privacy, UI primitives
+npm run test:api    # API tests: auth, tickets, authorisation, reminders, admin
+npm run test:web    # Web tests: forms, privacy, UI primitives
 npm run verify      # lint + typecheck + API tests + production build
 ```
 
@@ -314,15 +315,19 @@ failure handling, reminder and escalation timing, and the audit trail.
 ## Deployment
 
 ```bash
-cp .env.example .env     # set SESSION_SECRET, DATABASE_URL, APP_URL, CORS_ORIGINS
+cp .env.example .env     # set SESSION_SECRET, BOOTSTRAP_ADMIN_*, APP_URL and CORS_ORIGINS
 docker compose up -d --build
 docker compose exec api npx prisma migrate deploy
 docker compose exec api npm run seed:prod
 ```
 
 `docker-compose.yml` starts PostgreSQL, the API, the worker and the web
-application. The attachment storage is a named volume so documents survive a
-rebuild. Full instructions, the release order and the rollback notes are in
+application on `http://localhost:8080`. It uses `COMPOSE_APP_URL`,
+`COMPOSE_API_URL` and `COMPOSE_CORS_ORIGINS` (defaulting to that address) so
+the local development values in `.env` do not break the containerised demo;
+set them explicitly if you serve the site on another host or port. Backups and
+attachments are named volumes so documents survive a rebuild. Full
+instructions, the release order and the rollback notes are in
 [`docs/operations.md`](docs/operations.md).
 
 ---

@@ -95,3 +95,38 @@ export function generateSessionToken(): string {
 export function sha256(value: string): string {
   return crypto.createHash('sha256').update(value).digest('hex');
 }
+
+/**
+ * Encrypt a one-time secret before it is written to the notification outbox.
+ * AES-256-GCM keeps credentials unreadable in the database while still
+ * allowing the delivery worker to render the message, including on retries.
+ */
+export function sealSecret(value: string, secret: string): string {
+  const iv = crypto.randomBytes(12);
+  const key = crypto.createHash('sha256').update(secret).digest();
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const encrypted = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
+  return [
+    'v1',
+    iv.toString('base64url'),
+    cipher.getAuthTag().toString('base64url'),
+    encrypted.toString('base64url'),
+  ].join(':');
+}
+
+/** Returns null when the sealed value is missing, corrupt or tampered with. */
+export function openSecret(sealed: string, secret: string): string | null {
+  const [version, ivPart, tagPart, dataPart] = sealed.split(':');
+  if (version !== 'v1' || !ivPart || !tagPart || !dataPart) return null;
+  try {
+    const key = crypto.createHash('sha256').update(secret).digest();
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivPart, 'base64url'));
+    decipher.setAuthTag(Buffer.from(tagPart, 'base64url'));
+    return Buffer.concat([
+      decipher.update(Buffer.from(dataPart, 'base64url')),
+      decipher.final(),
+    ]).toString('utf8');
+  } catch {
+    return null;
+  }
+}

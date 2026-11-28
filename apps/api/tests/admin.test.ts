@@ -181,6 +181,38 @@ describe('administration', () => {
     expect(user.roles.map((entry) => entry.role.name)).toEqual(['OFFICER']);
   });
 
+  it('deactivates stale department memberships when staff are moved or demoted', async () => {
+    const fixture = await setupFixture();
+    const admin = await loginAs(fixture.admin.email);
+
+    const moved = await admin.patch(`/api/v1/admin/users/${fixture.officer.id}/role`, {
+      role: 'OFFICER',
+      departmentId: fixture.otherDepartment.id,
+      departmentRole: 'OFFICER',
+    });
+    expect(moved.status).toBe(200);
+
+    let memberships = await prisma.departmentMembership.findMany({
+      where: { userId: fixture.officer.id },
+    });
+    expect(memberships.find((row) => row.departmentId === fixture.department.id)!.isActive).toBe(
+      false,
+    );
+    expect(memberships.find((row) => row.departmentId === fixture.otherDepartment.id)!.isActive).toBe(
+      true,
+    );
+
+    const demoted = await admin.patch(`/api/v1/admin/users/${fixture.officer.id}/role`, {
+      role: 'STUDENT',
+    });
+    expect(demoted.status).toBe(200);
+
+    memberships = await prisma.departmentMembership.findMany({
+      where: { userId: fixture.officer.id },
+    });
+    expect(memberships.every((row) => !row.isActive)).toBe(true);
+  });
+
   it('suspends an account, revokes its sessions and notifies the user', async () => {
     const fixture = await setupFixture();
     const student = await loginAs(fixture.student.email);
@@ -286,9 +318,11 @@ describe('administration', () => {
         where: { recipientId: fixture.officer.id, type: 'ACCOUNT_CREDENTIALS' },
       });
       expect(notification.payload).toMatchObject({
-        password: newPassword,
+        passwordSealed: expect.stringContaining('v1:'),
         passwordReset: true,
       });
+      // Credentials must never be stored in plain text in the outbox.
+      expect(notification.payload).not.toHaveProperty('password');
 
       const job = await prisma.job.findFirstOrThrow({
         where: { type: 'NOTIFICATION_DELIVERY' },
@@ -300,6 +334,12 @@ describe('administration', () => {
       expect(sent[0]!.to).toBe(fixture.officer.email);
       expect(sent[0]!.text).toContain(newPassword);
       expect(sent[0]!.html).toContain(newPassword);
+
+      const delivered = await prisma.notification.findUniqueOrThrow({
+        where: { id: notification.id },
+      });
+      expect(delivered.payload).not.toHaveProperty('passwordSealed');
+      expect(JSON.stringify(delivered.payload)).not.toContain(newPassword);
 
       const signedIn = new ApiClient(app);
       await signedIn.login(fixture.officer.email, newPassword);
@@ -414,6 +454,25 @@ describe('administration', () => {
 
     const after = await admin.get('/api/v1/admin/settings');
     expect(after.body.settings.remindersPaused).toBe(true);
+  });
+
+  it('honours the setting that disables direct officer selection', async () => {
+    const fixture = await setupFixture();
+    const admin = await loginAs(fixture.admin.email);
+    const student = await loginAs(fixture.student.email);
+
+    const updated = await admin.patch('/api/v1/admin/settings', {
+      allowStudentOfficerSelection: false,
+    });
+    expect(updated.status).toBe(200);
+    expect(updated.body.settings.allowStudentOfficerSelection).toBe(false);
+
+    await createTicket(student, fixture, { assignedToId: fixture.officer.id });
+
+    const tickets = await prisma.ticket.findMany({ where: { studentId: fixture.student.id } });
+    expect(tickets).toHaveLength(1);
+    expect(tickets[0]!.assignedToId).toBeNull();
+    expect(tickets[0]!.status).toBe('AWAITING_ASSIGNMENT');
   });
 
   it('reports background job and notification health', async () => {

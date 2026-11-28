@@ -29,11 +29,9 @@ export function createRateLimiter(options: {
   const keyFn =
     options.key ??
     ((req: Request) => {
-      const forwarded = req.headers['x-forwarded-for'];
-      const ip =
-        (typeof forwarded === 'string' ? forwarded.split(',')[0]?.trim() : undefined) ??
-        req.socket.remoteAddress ??
-        'unknown';
+      // Express only honours X-Forwarded-For when `trust proxy` is enabled.
+      // Reading the raw header here would let any client reset its own bucket.
+      const ip = req.ip ?? req.socket.remoteAddress ?? 'unknown';
       return `${req.method}:${req.path}:${ip}`;
     });
 

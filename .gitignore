@@ -18,6 +18,7 @@ test-results/
 CREDENTIALS.md
 
 # Local uploads and system files
+.local-postgres/
 apps/api/storage/
 storage/
 .DS_Store

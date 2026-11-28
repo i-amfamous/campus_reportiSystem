@@ -91,17 +91,17 @@ export function canResolve(auth: AuthContext, ticket: TicketResource): boolean {
   return isCurrentAssignee(auth, ticket) || isDepartmentStaff(auth, ticket);
 }
 
-/** Escalate. Students may request escalation; staff perform it. */
+/** Escalate. Students may request escalation of their own ticket; staff perform it. */
 export function canEscalate(auth: AuthContext, ticket: TicketResource): boolean {
   if (isGlobalAdmin(auth)) return true;
   if (isDepartmentStaff(auth, ticket)) return true;
-  return auth.permissions.has('ticket:escalate:request');
+  return auth.permissions.has('ticket:escalate:request') && isOwner(auth, ticket);
 }
 
 export function canReopen(auth: AuthContext, ticket: TicketResource): boolean {
   if (isGlobalAdmin(auth)) return true;
   if (auth.permissions.has('ticket:reopen:manage') && isDepartmentStaff(auth, ticket)) return true;
-  return auth.permissions.has('ticket:reopen:request');
+  return auth.permissions.has('ticket:reopen:request') && isOwner(auth, ticket);
 }
 
 /** Withdraw a ticket. Students may withdraw only before staff have started. */

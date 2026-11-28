@@ -26,14 +26,7 @@ export const authRouter: Router = createRouter();
 const loginLimiter = createRateLimiter({
   windowMs: getConfig().LOGIN_RATE_LIMIT_WINDOW_MS,
   max: getConfig().LOGIN_RATE_LIMIT_MAX,
-  key: (req) => {
-    const forwarded = req.headers['x-forwarded-for'];
-    const ip =
-      (typeof forwarded === 'string' ? forwarded.split(',')[0]?.trim() : undefined) ??
-      req.socket.remoteAddress ??
-      'unknown';
-    return `login:${ip}`;
-  },
+  key: (req) => `login:${req.ip ?? req.socket.remoteAddress ?? 'unknown'}`,
   message: 'Too many sign-in attempts. Please try again later.',
 });
 
@@ -116,7 +109,7 @@ authRouter.post('/login', loginLimiter, validate(loginSchema), async (req, res) 
       emailVerified: result.user.emailVerifiedAt !== null,
       accountStatus: result.user.accountStatus,
     },
-    mustChangePassword: (result as any).mustChangePassword ?? (result.user as any).mustChangePassword ?? false,
+    mustChangePassword: result.mustChangePassword,
   });
 });
 

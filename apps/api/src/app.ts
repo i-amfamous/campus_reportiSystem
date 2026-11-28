@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { getConfig } from './config/env';
 import { logger } from './config/logger';
 import { attachSession } from './modules/auth/session.service';
-import { csrfProtection, originGuard } from './middleware/auth';
+import { csrfProtection, originGuard, requirePasswordChanged } from './middleware/auth';
 import { createRateLimiter } from './middleware/rateLimit';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { prisma } from './lib/prisma';
@@ -73,6 +73,7 @@ export function createApp(): Express {
   api.use(originGuard);
   api.use(attachSession);
   api.use(csrfProtection);
+  api.use(requirePasswordChanged);
 
   api.use('/auth', authRouter);
   api.use('/tickets', ticketRouter);

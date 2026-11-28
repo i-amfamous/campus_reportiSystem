@@ -17,6 +17,7 @@ import { getConfig } from '../../config/env';
 import { badRequest, conflict, forbidden, invalidTransition, notFound } from '../../lib/errors';
 import { paginate, resolvePagination, type PaginationOptions } from '../../lib/pagination';
 import { queueNotification } from '../notifications/notification.service';
+import { getSettings } from '../admin/admin.service';
 import { computeDeadlines, getServiceTarget } from '../reminders/service-target.service';
 import { resolveRouting } from './routing.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -179,13 +180,14 @@ async function buildPayloadContext(
 export async function createTicket(auth: AuthContext, input: CreateTicketInput): Promise<Ticket> {
   const config = getConfig();
   const now = clock.now();
+  const settings = await getSettings();
 
   const routing = await resolveRouting({
     categoryId: input.categoryId,
     departmentId: input.departmentId,
     requestedOfficerId: input.assignedToId ?? null,
     useTriageQueue: input.useTriageQueue ?? false,
-    allowStudentOfficerSelection: true,
+    allowStudentOfficerSelection: settings.allowStudentOfficerSelection === true,
   });
 
   const category = await prisma.category.findUnique({
@@ -1761,6 +1763,20 @@ export async function escalateTicket(
   const isOwner = policy.isOwner(auth, ticket);
   if (isOwner && !policy.studentMayEscalate(ticket)) {
     throw invalidTransition('This ticket is not in a state that can be escalated.');
+  }
+  if (targetUserId) {
+    // A student request goes to the department's normal escalation chain;
+    // only staff may direct it at a particular person.
+    if (isOwner && !policy.isGlobalAdmin(auth)) {
+      throw forbidden('You cannot choose who receives an escalation request.');
+    }
+    const eligible = await prisma.departmentMembership.findFirst({
+      where: { userId: targetUserId, departmentId: ticket.departmentId, isActive: true },
+      select: { userId: true },
+    });
+    if (!eligible) {
+      throw badRequest('The escalation target is not an active officer of this department.');
+    }
   }
 
   const now = clock.now();

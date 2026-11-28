@@ -4,7 +4,7 @@
 #   cp .env.example .env      # set SESSION_SECRET, DATABASE_URL, APP_URL, CORS_ORIGINS
 #   docker compose up -d --build
 #   docker compose exec api npx prisma migrate deploy
-#   docker compose exec api npm run seed
+#   docker compose exec api npm run seed:prod
 #
 # See docs/operations.md for the full runbook.
 # ---------------------------------------------------------------------------
@@ -41,15 +41,15 @@ services:
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       PORT: '4000'
-      APP_URL: ${APP_URL:-http://localhost:8080}
-      API_URL: ${API_URL:-http://localhost:8080}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+      APP_URL: ${COMPOSE_APP_URL:-http://localhost:8080}
+      API_URL: ${COMPOSE_API_URL:-http://localhost:8080}
+      CORS_ORIGINS: ${COMPOSE_CORS_ORIGINS:-http://localhost:8080}
       TRUST_PROXY: ${TRUST_PROXY:-true}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       DATABASE_URL: postgresql://${POSTGRES_USER:-campus_resolve}:${POSTGRES_PASSWORD:-campus_resolve}@db:5432/${POSTGRES_DB:-campus_resolve}?schema=public
       INSTITUTION_NAME: ${INSTITUTION_NAME:-Ghana Communication Technology University}
       INSTITUTION_EMAIL_DOMAINS: ${INSTITUTION_EMAIL_DOMAINS:-live.gctu.edu.gh}
-      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-amoswnganbe@gmail.com}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-support@campusresolve.edu.gh}
       SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-campus_session}
       CSRF_COOKIE_NAME: ${CSRF_COOKIE_NAME:-campus_csrf}
       # A browser refuses a `Secure` cookie that arrives over plain HTTP. The
@@ -64,17 +64,21 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       STORAGE_DIR: /var/lib/campus-resolve/attachments
       STORAGE_MAX_FILE_SIZE_MB: ${STORAGE_MAX_FILE_SIZE_MB:-10}
+      BACKUP_DIR: /var/lib/campus-resolve/backups
+      BACKUP_MAX_COUNT: ${BACKUP_MAX_COUNT:-10}
+      BACKUP_MAX_UPLOAD_MB: ${BACKUP_MAX_UPLOAD_MB:-512}
       REMINDER_INTERVAL_MINUTES: ${REMINDER_INTERVAL_MINUTES:-120}
       ESCALATION_AFTER_REMINDERS: ${ESCALATION_AFTER_REMINDERS:-3}
       MAX_REMINDERS: ${MAX_REMINDERS:-8}
       SLA_FIRST_RESPONSE_MINUTES: ${SLA_FIRST_RESPONSE_MINUTES:-480}
       SLA_RESOLUTION_MINUTES: ${SLA_RESOLUTION_MINUTES:-4320}
       AUTO_CLOSE_DAYS: ${AUTO_CLOSE_DAYS:-14}
-      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-amoswnganbe@gmail.com}
-      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-ChangeMe!2026}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:?BOOTSTRAP_ADMIN_EMAIL must be set}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:?BOOTSTRAP_ADMIN_PASSWORD must be set}
       BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-Platform Super Administrator}
     volumes:
       - attachments:/var/lib/campus-resolve/attachments
+      - backups:/var/lib/campus-resolve/backups
     ports:
       - '${API_PORT:-4000}:4000'
     networks: [campus]
@@ -90,13 +94,13 @@ services:
     command: ['node', 'dist/jobs/worker-entry.js']
     environment:
       NODE_ENV: ${NODE_ENV:-production}
-      APP_URL: ${APP_URL:-http://localhost:8080}
-      API_URL: ${API_URL:-http://localhost:8080}
+      APP_URL: ${COMPOSE_APP_URL:-http://localhost:8080}
+      API_URL: ${COMPOSE_API_URL:-http://localhost:8080}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       DATABASE_URL: postgresql://${POSTGRES_USER:-campus_resolve}:${POSTGRES_PASSWORD:-campus_resolve}@db:5432/${POSTGRES_DB:-campus_resolve}?schema=public
       INSTITUTION_NAME: ${INSTITUTION_NAME:-Ghana Communication Technology University}
       INSTITUTION_EMAIL_DOMAINS: ${INSTITUTION_EMAIL_DOMAINS:-live.gctu.edu.gh}
-      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-amoswnganbe@gmail.com}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-support@campusresolve.edu.gh}
       SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET must be set}
       EMAIL_PROVIDER: ${EMAIL_PROVIDER:-console}
       EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-Campus Resolve}
@@ -104,6 +108,9 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       STORAGE_DIR: /var/lib/campus-resolve/attachments
       STORAGE_MAX_FILE_SIZE_MB: ${STORAGE_MAX_FILE_SIZE_MB:-10}
+      BACKUP_DIR: /var/lib/campus-resolve/backups
+      BACKUP_MAX_COUNT: ${BACKUP_MAX_COUNT:-10}
+      BACKUP_MAX_UPLOAD_MB: ${BACKUP_MAX_UPLOAD_MB:-512}
       REMINDER_INTERVAL_MINUTES: ${REMINDER_INTERVAL_MINUTES:-120}
       ESCALATION_AFTER_REMINDERS: ${ESCALATION_AFTER_REMINDERS:-3}
       MAX_REMINDERS: ${MAX_REMINDERS:-8}
@@ -133,6 +140,7 @@ services:
 volumes:
   db-data:
   attachments:
+  backups:
 
 networks:
   campus:

@@ -3,6 +3,7 @@ import { createRouter } from '../lib/router';
 import {
   assignTicketSchema,
   changeStatusSchema,
+  idParamSchema,
   postNoteSchema,
   resolveTicketSchema,
   ticketListQuerySchema,
@@ -16,6 +17,9 @@ import * as adminService from '../modules/admin/admin.service';
 export const staffRouter: Router = createRouter();
 
 staffRouter.use(requireAuth);
+// Validate the ticket id once for every staff action, including acknowledge,
+// which previously turned a malformed id into a Prisma error and a 500.
+staffRouter.use('/tickets/:id', validate(idParamSchema, 'params'));
 
 staffRouter.get('/tickets', validate(ticketListQuerySchema, 'query'), async (req, res) => {
   const result = await ticketService.listTickets(req.auth!, req.query as never);

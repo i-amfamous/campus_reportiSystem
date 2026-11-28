@@ -110,6 +110,30 @@ export function csrfProtection(req: Request, _res: Response, next: NextFunction)
     .catch(() => next(csrfFailed()));
 }
 
+/**
+ * A session created with a temporary password may only change that password,
+ * read its own user record or sign out. Without this gate the forced-change
+ * flag was informational and the temporary password worked everywhere.
+ */
+export function requirePasswordChanged(req: Request, _res: Response, next: NextFunction): void {
+  if (!req.auth) {
+    next();
+    return;
+  }
+  const mustChange =
+    req.auth.mustChangePassword || req.auth.accountStatus === 'MUST_CHANGE_PASSWORD';
+  if (!mustChange) {
+    next();
+    return;
+  }
+  const path = `${req.baseUrl}${req.path}`;
+  if (/\/auth\/(change-password|logout|me)$/.test(path)) {
+    next();
+    return;
+  }
+  next(forbidden('You must change your temporary password before continuing.'));
+}
+
 /** Restrict the API to a list of allowed browser origins. */
 export function originGuard(req: Request, _res: Response, next: NextFunction): void {
   const config = getConfig();

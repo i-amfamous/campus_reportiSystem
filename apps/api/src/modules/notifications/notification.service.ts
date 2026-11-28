@@ -5,6 +5,7 @@ import { clock } from '../../config/clock';
 import { getConfig } from '../../config/env';
 import { logger } from '../../config/logger';
 import { enqueueJob, isUniqueViolation } from '../../jobs/queue';
+import { openSecret, sealSecret } from '../../lib/crypto';
 import { getEmailProvider } from './email.provider';
 import { renderEmail, ticketLink, type TemplateContext, type TemplateTicket } from './templates';
 
@@ -49,6 +50,32 @@ export interface QueuedNotification {
   created: boolean;
 }
 
+/** Credentials are sealed before the outbox row is written. */
+function persistablePayload(payload: NotificationPayload): NotificationPayload {
+  const stored: NotificationPayload = { ...payload };
+  if (stored.password) {
+    stored.passwordSealed = sealSecret(stored.password, getConfig().SESSION_SECRET);
+    delete stored.password;
+  }
+  return stored;
+}
+
+/** Restores the sealed credential only while rendering a message for delivery. */
+function renderablePayload(payload: NotificationPayload): NotificationPayload {
+  if (typeof payload.passwordSealed !== 'string') return payload;
+  const password = openSecret(payload.passwordSealed, getConfig().SESSION_SECRET);
+  return password ? { ...payload, password } : payload;
+}
+
+function maskRendered(rendered: { subject: string; text: string; html: string }, password?: string) {
+  if (!password) return rendered;
+  return {
+    subject: rendered.subject,
+    text: rendered.text.split(password).join('••••••••'),
+    html: rendered.html.split(password).join('••••••••'),
+  };
+}
+
 /**
  * Creates a notification record and schedules its delivery.
  *
@@ -76,7 +103,7 @@ export async function queueNotification(
         channel: 'EMAIL',
         status: 'PENDING',
         idempotencyKey: input.idempotencyKey,
-        payload: input.payload as Prisma.InputJsonValue,
+        payload: persistablePayload(input.payload) as Prisma.InputJsonValue,
       },
     });
   } catch (error) {
@@ -183,20 +210,22 @@ export async function deliverNotification(notificationId: string): Promise<Deliv
     return { sent: false, skipped: true, error: 'Notification was skipped' };
   }
 
-  const payload = (notification.payload ?? {}) as NotificationPayload;
+  const storedPayload = (notification.payload ?? {}) as NotificationPayload;
+  const payload = renderablePayload(storedPayload);
   const context = buildTemplateContext(payload, notification.recipient.fullName);
   const rendered = renderEmail(notification.type, context);
   const attemptNumber = notification.attemptCount + 1;
+  const storedRendered = maskRendered(rendered, payload.password);
 
-  // The rendered message is stored before the attempt so that a delivery that
-  // fails is still readable in the outbox, so the operator can see exactly what
-  // was going to be delivered and why it did not arrive.
+  // The rendered message is stored before the attempt so an operator can see
+  // what was going to be delivered. Credentials are always masked in that
+  // copy, including when delivery fails and the message must be retried.
   await prisma.notification.update({
     where: { id: notification.id },
     data: {
       payload: {
         ...asJsonObject(notification.payload),
-        rendered: { subject: rendered.subject, text: rendered.text, html: rendered.html },
+        rendered: storedRendered,
       } as Prisma.InputJsonValue,
     },
   });
@@ -210,19 +239,11 @@ export async function deliverNotification(notificationId: string): Promise<Deliv
       idempotencyKey: notification.idempotencyKey,
     });
 
-    // The password is only needed until the message has been delivered. It is
-    // removed from the stored payload and from the stored copy of the message
-    // so it does not sit in the database in plain text.
+    // The sealed credential is only needed until the message has been
+    // delivered. It is removed from the outbox once delivery succeeds.
     const deliveredPayload = { ...asJsonObject(notification.payload) } as Record<string, unknown>;
-    delete deliveredPayload.password;
+    delete deliveredPayload.passwordSealed;
     if (payload.password) deliveredPayload.passwordDelivered = true;
-    const stored = payload.password
-      ? {
-          subject: rendered.subject,
-          text: rendered.text.split(payload.password).join('••••••••'),
-          html: rendered.html.split(payload.password).join('••••••••'),
-        }
-      : { subject: rendered.subject, text: rendered.text, html: rendered.html };
 
     await prisma.$transaction([
       prisma.notification.update({
@@ -236,7 +257,7 @@ export async function deliverNotification(notificationId: string): Promise<Deliv
           lastError: null,
           payload: {
             ...deliveredPayload,
-            rendered: stored,
+            rendered: storedRendered,
           } as Prisma.InputJsonValue,
         },
       }),
@@ -297,7 +318,7 @@ export async function resendNotification(notificationId: string): Promise<Delive
     return { sent: false, skipped: true, error: 'Notification not found' };
   }
 
-  const payload = (notification.payload ?? {}) as NotificationPayload;
+  const payload = renderablePayload((notification.payload ?? {}) as NotificationPayload);
   const context = buildTemplateContext(payload, notification.recipient.fullName);
   const rendered = renderEmail(notification.type, context);
 
@@ -308,7 +329,7 @@ export async function resendNotification(notificationId: string): Promise<Delive
       lastError: null,
       payload: {
         ...asJsonObject(notification.payload),
-        rendered: { subject: rendered.subject, text: rendered.text, html: rendered.html },
+        rendered: maskRendered(rendered, payload.password),
       } as Prisma.InputJsonValue,
     },
   });
