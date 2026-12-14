@@ -79,10 +79,11 @@ const envSchema = z.object({
   PASSWORD_RESET_RATE_LIMIT_WINDOW_MS: intish(60 * 60 * 1000),
   PASSWORD_RESET_RATE_LIMIT_MAX: intish(5),
 
-  EMAIL_PROVIDER: z.enum(['console', 'resend']).default('console'),
+  EMAIL_PROVIDER: z.enum(['console', 'resend', 'brevo']).default('console'),
   EMAIL_FROM_NAME: z.string().default('Campus Resolve'),
   EMAIL_FROM_ADDRESS: z.string().email().default('no-reply@campusresolve.edu.gh'),
   RESEND_API_KEY: z.string().optional(),
+  BREVO_API_KEY: z.string().optional(),
   EMAIL_RETRY_MAX_ATTEMPTS: intish(5),
   EMAIL_RETRY_BASE_DELAY_MS: intish(60_000),
 

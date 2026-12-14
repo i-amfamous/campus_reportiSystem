@@ -63,6 +63,7 @@ services:
       EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-Campus Resolve}
       EMAIL_FROM_ADDRESS: ${EMAIL_FROM_ADDRESS:-no-reply@campusresolve.edu.gh}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
       STORAGE_DIR: /var/lib/campus-resolve/attachments
       STORAGE_MAX_FILE_SIZE_MB: ${STORAGE_MAX_FILE_SIZE_MB:-10}
       BACKUP_DIR: /var/lib/campus-resolve/backups
@@ -107,6 +108,7 @@ services:
       EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-Campus Resolve}
       EMAIL_FROM_ADDRESS: ${EMAIL_FROM_ADDRESS:-no-reply@campusresolve.edu.gh}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
       STORAGE_DIR: /var/lib/campus-resolve/attachments
       STORAGE_MAX_FILE_SIZE_MB: ${STORAGE_MAX_FILE_SIZE_MB:-10}
       BACKUP_DIR: /var/lib/campus-resolve/backups

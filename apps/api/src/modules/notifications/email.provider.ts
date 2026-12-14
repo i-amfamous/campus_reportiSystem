@@ -13,6 +13,10 @@ export interface EmailSendResult {
   providerMessageId: string;
 }
 
+interface BrevoResponse {
+  messageId?: string;
+}
+
 export interface EmailProvider {
   readonly name: string;
   send(message: EmailMessage): Promise<EmailSendResult>;
@@ -78,6 +82,46 @@ export class ResendEmailProvider implements EmailProvider {
   }
 }
 
+/** Brevo (Sendinblue) SMTP/HTTP API adapter. Credentials come from the environment. */
+export class BrevoEmailProvider implements EmailProvider {
+  readonly name = 'brevo';
+
+  constructor(
+    private readonly apiKey: string,
+    private readonly fromName: string,
+    private readonly fromAddress: string,
+  ) {}
+
+  async send(message: EmailMessage): Promise<EmailSendResult> {
+    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'api-key': this.apiKey,
+        'Idempotency-Key': message.idempotencyKey,
+      },
+      body: JSON.stringify({
+        sender: {
+          name: this.fromName,
+          email: this.fromAddress,
+        },
+        to: [{ email: message.to }],
+        subject: message.subject,
+        textContent: message.text,
+        htmlContent: message.html,
+      }),
+    });
+
+    if (!response.ok) {
+      const body = (await response.text()).slice(0, 500);
+      throw new Error(`Brevo rejected the message (${response.status}): ${body}`);
+    }
+
+    const payload = (await response.json()) as BrevoResponse;
+    return { providerMessageId: payload.messageId ?? `brevo-${Date.now()}` };
+  }
+}
+
 let cachedProvider: EmailProvider | null = null;
 
 export function getEmailProvider(): EmailProvider {
@@ -92,6 +136,21 @@ export function getEmailProvider(): EmailProvider {
       return cachedProvider;
     }
     cachedProvider = new ResendEmailProvider(config.RESEND_API_KEY);
+    return cachedProvider;
+  }
+  if (config.EMAIL_PROVIDER === 'brevo') {
+    if (!config.BREVO_API_KEY) {
+      logger.warn(
+        'EMAIL_PROVIDER=brevo but BREVO_API_KEY is not set; falling back to console provider.',
+      );
+      cachedProvider = new ConsoleEmailProvider();
+      return cachedProvider;
+    }
+    cachedProvider = new BrevoEmailProvider(
+      config.BREVO_API_KEY,
+      config.EMAIL_FROM_NAME,
+      config.EMAIL_FROM_ADDRESS,
+    );
     return cachedProvider;
   }
   cachedProvider = new ConsoleEmailProvider();
