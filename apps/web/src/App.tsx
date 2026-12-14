@@ -12,11 +12,12 @@ import {
   AcceptInvitationPage,
   ForgotPasswordPage,
   LoginPage,
-  ProfilePage,
   RegisterPage,
   ResetPasswordPage,
   VerifyOtpPage,
 } from './features/auth/AuthPages';
+
+import { ProfilePage } from './features/auth/ProfilePage';
 import {
   NewTicketPage,
   StudentDashboardPage,
@@ -41,6 +42,7 @@ import {
 } from './features/admin/AdminPages';
 import { AdminBackupsPage } from './features/admin/AdminBackupsPage';
 import { HelpPage, HomePage } from './pages/PublicPages';
+import { PrivacyNoticePage, UsageTermsPage } from './pages/LegalPages';
 import { ErrorPage } from './pages/ErrorPage';
 import { LoadingState } from './components/ui';
 
@@ -50,19 +52,23 @@ export default function App() {
       {/* Marketing homepage */}
       <Route element={<MarketingLayout />}>
         <Route path="/" element={<HomePage />} />
+        <Route path="/privacy" element={<PrivacyNoticePage />} />
+        <Route path="/terms" element={<UsageTermsPage />} />
         <Route path="/error" element={<ErrorPage status={404} />} />
         <Route path="/error/:code" element={<ErrorPage />} />
         <Route path="*" element={<ErrorPage status={404} />} />
       </Route>
 
+      {/* Auth pages own their full-screen layout and theme control. */}
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/verify-otp" element={<VerifyOtpPage />} />
+
       {/* Public routes */}
       <Route element={<PublicLayout />}>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/verify-otp" element={<VerifyOtpPage />} />
         <Route path="/staff-invitation" element={<AcceptInvitationPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/help" element={<HelpPage />} />
       </Route>
 

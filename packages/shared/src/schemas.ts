@@ -55,7 +55,10 @@ export const studentIdSchema = z
 export const registerSchema = z.object({
   fullName: fullNameSchema,
   email: emailSchema,
-  studentId: studentIdSchema.optional(),
+  studentId: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    studentIdSchema.optional(),
+  ),
   password: passwordSchema,
   acceptTerms: z.literal(true, {
     errorMap: () => ({ message: 'You must accept the privacy notice and usage terms' }),
@@ -68,6 +71,11 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Enter your password').max(128),
 });
 export type LoginInput = z.infer<typeof loginSchema>;
+
+export const googleLoginSchema = z.object({
+  credential: z.string().min(32).max(8192),
+});
+export type GoogleLoginInput = z.infer<typeof googleLoginSchema>;
 
 export const verifyOtpSchema = z.object({
   email: emailSchema,

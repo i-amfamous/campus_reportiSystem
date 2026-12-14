@@ -1,3 +1,4 @@
+import argon2 from 'argon2';
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 
@@ -9,64 +10,76 @@ const scrypt = promisify(crypto.scrypt) as (
 ) => Promise<Buffer>;
 
 /**
- * Password hashing with scrypt (OWASP-recommended KDF).
- * Format: `scrypt$N$r$p$<salt-hex>$<hash-hex>`.
+ * Password hashing with argon2id (OWASP-recommended KDF).
+ * Format: `$argon2id$v=19$m=<memory>,t=<time>,p=<parallelism>$<base64salt>$<base64hash>`.
+ * Default parameters: m=65536 (64MB), t=3, p=2 – resistant to GPU/ASIC attacks.
+ *
+ * Falls back to verifying scrypt hashes for existing accounts migrating from the
+ * previous system. New passwords are always hashed with argon2id.
  */
-const SCRYPT_N = 16384;
-const SCRYPT_R = 8;
-const SCRYPT_P = 1;
-const KEY_LENGTH = 64;
-
 export async function hashPassword(password: string): Promise<string> {
-  const salt = crypto.randomBytes(16);
-  const derived = await scrypt(password.normalize('NFKC'), salt, KEY_LENGTH, {
-    N: SCRYPT_N,
-    r: SCRYPT_R,
-    p: SCRYPT_P,
-    maxmem: 256 * 1024 * 1024,
+  const hashed = await argon2.hash(password, {
+    type: argon2.argon2id,
+    memoryCost: 65536,
+    timeCost: 3,
+    parallelism: 2,
   });
-  return [
-    'scrypt',
-    SCRYPT_N,
-    SCRYPT_R,
-    SCRYPT_P,
-    salt.toString('hex'),
-    derived.toString('hex'),
-  ].join('$');
+  return hashed;
 }
 
+/**
+ * Verifies a password against a stored hash.
+ * Supports both argon2id (new) and scrypt (legacy) hash formats.
+ * Returns true if the password matches either format.
+ */
 export async function verifyPassword(
   password: string,
   storedHash: string | null,
 ): Promise<boolean> {
   if (!storedHash) return false;
-  const parts = storedHash.split('$');
-  if (parts.length !== 6 || parts[0] !== 'scrypt') return false;
-  const [, nRaw, rRaw, pRaw, saltHex, hashHex] = parts as [
-    string,
-    string,
-    string,
-    string,
-    string,
-    string,
-  ];
-  const N = Number(nRaw);
-  const r = Number(rRaw);
-  const p = Number(pRaw);
-  if (!Number.isFinite(N) || !Number.isFinite(r) || !Number.isFinite(p)) return false;
-  const salt = Buffer.from(saltHex, 'hex');
-  const expected = Buffer.from(hashHex, 'hex');
+
+  // Try argon2id first (new hashes)
   try {
-    const derived = await scrypt(password.normalize('NFKC'), salt, expected.length, {
-      N,
-      r,
-      p,
-      maxmem: 256 * 1024 * 1024,
-    });
-    return crypto.timingSafeEqual(derived, expected);
+    const valid = await argon2.verify(storedHash, password);
+    if (valid) return true;
   } catch {
-    return false;
+    // argon2 verify threw – not an argon2 hash, try scrypt below
   }
+
+  // Try scrypt (legacy hashes from before the migration)
+  if (storedHash.startsWith('scrypt$')) {
+    const parts = storedHash.split('$');
+    if (parts.length !== 6 || parts[0] !== 'scrypt') return false;
+    const [, nRaw, rRaw, pRaw, saltHex, hashHex] = parts as [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+    ];
+    const N = Number(nRaw);
+    const r = Number(rRaw);
+    const p = Number(pRaw);
+    if (!Number.isFinite(N) || !Number.isFinite(r) || !Number.isFinite(p))
+      return false;
+    const salt = Buffer.from(saltHex, 'hex');
+    const expected = Buffer.from(hashHex, 'hex');
+    try {
+      const derived = await scrypt(password.normalize('NFKC'), salt, expected.length, {
+        N,
+        r,
+        p,
+        maxmem: 256 * 1024 * 1024,
+      });
+      return crypto.timingSafeEqual(derived, expected);
+    } catch {
+      return false;
+    }
+  }
+
+  // Unknown hash format
+  return false;
 }
 
 /** URL-safe random token used for verification, reset and invitation links. */

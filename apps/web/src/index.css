@@ -57,9 +57,66 @@
   animation: otp-shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
 }
 
+@keyframes otp-digit-enter {
+  from { opacity: 0; transform: translateY(10px) scale(0.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.auth-otp-group .otp-digit {
+  width: 3.5rem;
+  min-height: 3.75rem;
+  padding: 0;
+  border-radius: 1rem;
+  border: 1px solid rgb(203 213 225);
+  background: rgb(248 250 252);
+  color: rgb(15 23 42);
+  text-align: center;
+  font-size: 1.5rem;
+  font-weight: 650;
+  box-shadow: 0 2px 5px rgb(15 23 42 / 5%);
+  animation: otp-digit-enter 420ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.auth-otp-group .otp-digit:focus {
+  border-color: rgb(64 123 217);
+  background: white;
+  outline: none;
+  box-shadow: 0 0 0 4px rgb(64 123 217 / 14%);
+  transform: translateY(-1px);
+}
+
+.auth-otp-group .otp-digit.is-filled {
+  border-color: rgb(147 197 253);
+  background: rgb(239 246 255);
+}
+
+.dark .auth-otp-group .otp-digit {
+  border-color: rgb(71 85 105);
+  background: rgb(15 23 42);
+  color: rgb(248 250 252);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 18%);
+}
+
+.dark .auth-otp-group .otp-digit:focus {
+  border-color: rgb(96 165 250);
+  background: rgb(15 23 42);
+  box-shadow: 0 0 0 4px rgb(96 165 250 / 18%);
+}
+
+.dark .auth-otp-group .otp-digit.is-filled {
+  border-color: rgb(59 130 246 / 70%);
+  background: rgb(30 58 138 / 25%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-otp-shake {
     animation: none;
+  }
+
+  .auth-otp-group .otp-digit {
+    animation: none;
+    transition: none;
   }
 }
 
@@ -83,6 +140,116 @@
   background-size: 56px 56px;
   -webkit-mask-image: radial-gradient(ellipse 78% 62% at 50% 6%, black 32%, transparent 78%);
   mask-image: radial-gradient(ellipse 78% 62% at 50% 6%, black 32%, transparent 78%);
+}
+
+.auth-art {
+  background-image:
+    radial-gradient(ellipse at 78% 22%, rgba(105, 181, 205, 0.23), transparent 32%),
+    radial-gradient(ellipse at 8% 88%, rgba(47, 99, 192, 0.28), transparent 38%),
+    linear-gradient(135deg, transparent 42%, rgba(255, 255, 255, 0.035) 42.2%, transparent 42.5%),
+    linear-gradient(45deg, transparent 64%, rgba(255, 255, 255, 0.035) 64.2%, transparent 64.5%);
+}
+
+.auth-immersive label {
+  color: rgb(51 65 85);
+}
+
+.dark .auth-immersive label {
+  color: rgb(203 213 225);
+}
+
+.auth-immersive .space-y-1\.5 > p:not([role='alert']) {
+  color: rgb(100 116 139);
+}
+
+.dark .auth-immersive .space-y-1\.5 > p:not([role='alert']) {
+  color: rgb(148 163 184);
+}
+
+.auth-immersive main form input:not([type='checkbox']):not(.otp-digit) {
+  min-height: 3.5rem;
+  border: 1px solid rgb(203 213 225);
+  border-radius: 0.875rem;
+  background: rgb(248 250 252);
+  padding-inline: 1rem;
+  color: rgb(15 23 42);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.auth-immersive main form input:not([type='checkbox']):not(.otp-digit):focus {
+  border-color: rgb(64 123 217);
+  background: white;
+  outline: none;
+  box-shadow: 0 0 0 4px rgb(64 123 217 / 14%);
+}
+
+.dark .auth-immersive main form input:not([type='checkbox']):not(.otp-digit) {
+  border-color: rgb(71 85 105);
+  background: rgb(15 23 42);
+  color: rgb(248 250 252);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 18%);
+}
+
+.dark .auth-immersive main form input:not([type='checkbox']):not(.otp-digit):focus {
+  border-color: rgb(96 165 250);
+  background: rgb(15 23 42);
+  box-shadow: 0 0 0 4px rgb(96 165 250 / 18%);
+}
+
+.auth-immersive main form input:not([type='checkbox']):not(.otp-digit)::placeholder {
+  color: rgb(148 163 184);
+}
+
+.dark .auth-immersive main form input:not([type='checkbox']):not(.otp-digit)::placeholder {
+  color: rgb(148 163 184);
+}
+
+.auth-immersive .auth-submit {
+  display: inline-flex;
+  min-height: 3.5rem;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  border-radius: 0.875rem;
+  background: linear-gradient(105deg, #111827 0%, #080d16 100%);
+  color: white;
+  font-size: 0.95rem;
+  font-weight: 650;
+  box-shadow: 0 10px 24px rgb(15 23 42 / 14%);
+  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.auth-immersive .auth-submit:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 28px rgb(15 23 42 / 22%);
+}
+
+.auth-immersive .auth-submit svg {
+  transition: transform 140ms ease;
+}
+
+.auth-immersive .auth-submit:hover svg {
+  transform: translateX(3px);
+}
+
+.dark .auth-immersive .auth-submit {
+  background: linear-gradient(105deg, #f8fafc 0%, #dbeafe 100%);
+  color: #0f172a;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 26%);
+}
+
+.dark .auth-immersive .auth-submit:hover:not(:disabled) {
+  background: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-immersive main form input:not([type='checkbox']):not(.otp-digit),
+  .auth-immersive .auth-submit,
+  .auth-immersive .auth-submit svg {
+    transition: none;
+  }
 }
 
 .dark .hero-grid {

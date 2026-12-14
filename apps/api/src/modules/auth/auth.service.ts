@@ -19,6 +19,7 @@ import { generateToken, hashPassword, hashToken, safeCompare, verifyPassword } f
 import { queueNotification } from '../notifications/notification.service';
 import { createSession, revokeSession } from './session.service';
 import type { AuthContext } from './auth.types';
+import { verifyGoogleCredential } from './google-identity';
 
 const VERIFICATION_TTL_MS = 10 * 60_000;
 const RESET_TTL_MS = 60 * 60_000;
@@ -272,6 +273,42 @@ export async function login(
     expiresAt: session.expiresAt,
     mustChangePassword: user.accountStatus === 'MUST_CHANGE_PASSWORD' || (user as any).mustChangePassword || false,
   } as any;
+}
+
+/** Sign in an existing active account after independently verifying Google's ID token. */
+export async function loginWithGoogle(credential: string, meta: RequestMeta = {}): Promise<LoginResult> {
+  const identity = await verifyGoogleCredential(credential);
+  const normalized = normalizeEmail(identity.email);
+  const user = await prisma.user.findUnique({ where: { email: normalized } });
+
+  // Google sign-in never creates an account or grants roles. The email must
+  // already belong to a Campus Resolve account.
+  if (!user) throw unauthenticated('No Campus Resolve account was found for this Google account.');
+  if (user.accountStatus === 'SUSPENDED') throw accountSuspended();
+  if (user.accountStatus === 'DEACTIVATED') throw forbidden('This account has been deactivated.');
+  if (user.accountStatus === 'MUST_CHANGE_PASSWORD' || (user as any).mustChangePassword) {
+    throw forbidden('Change your temporary password before using Google sign-in.');
+  }
+
+  const updatedUser = await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      emailVerifiedAt: user.emailVerifiedAt ?? clock.now(),
+      accountStatus: user.accountStatus === 'PENDING_VERIFICATION' ? 'ACTIVE' : user.accountStatus,
+      failedLoginCount: 0,
+      lockedUntil: null,
+      lastLoginAt: clock.now(),
+    },
+  });
+  const session = await createSession(user.id, meta);
+  return {
+    user: updatedUser,
+    sessionId: session.sessionId,
+    sessionToken: session.sessionToken,
+    csrfToken: session.csrfToken,
+    expiresAt: session.expiresAt,
+    mustChangePassword: false,
+  };
 }
 
 export async function logout(sessionId: string): Promise<void> {

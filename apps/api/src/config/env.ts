@@ -69,6 +69,7 @@ const envSchema = z.object({
   COOKIE_SECURE: optionalBooleanish,
   SESSION_TTL_HOURS: intish(12),
   SESSION_SECRET: z.string().min(16).default('insecure-development-secret-change-me'),
+  GOOGLE_CLIENT_ID: z.string().optional(),
   MFA_REQUIRED_FOR_PRIVILEGED: booleanish.default(false),
 
   RATE_LIMIT_WINDOW_MS: intish(15 * 60 * 1000),

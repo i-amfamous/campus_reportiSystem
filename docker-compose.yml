@@ -46,7 +46,7 @@ services:
       CORS_ORIGINS: ${COMPOSE_CORS_ORIGINS:-http://localhost:8080}
       TRUST_PROXY: ${TRUST_PROXY:-true}
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      DATABASE_URL: postgresql://${POSTGRES_USER:-campus_resolve}:${POSTGRES_PASSWORD:-campus_resolve}@db:5432/${POSTGRES_DB:-campus_resolve}?schema=public
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-campus_resolve}:${POSTGRES_PASSWORD:-campus_resolve}@db:5432/${POSTGRES_DB:-campus_resolve}?schema=public}
       INSTITUTION_NAME: ${INSTITUTION_NAME:-Ghana Communication Technology University}
       INSTITUTION_EMAIL_DOMAINS: ${INSTITUTION_EMAIL_DOMAINS:-live.gctu.edu.gh}
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:-support@campusresolve.edu.gh}
@@ -58,6 +58,7 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
       SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET must be set}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       EMAIL_PROVIDER: ${EMAIL_PROVIDER:-console}
       EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-Campus Resolve}
       EMAIL_FROM_ADDRESS: ${EMAIL_FROM_ADDRESS:-no-reply@campusresolve.edu.gh}
@@ -97,7 +98,7 @@ services:
       APP_URL: ${COMPOSE_APP_URL:-http://localhost:8080}
       API_URL: ${COMPOSE_API_URL:-http://localhost:8080}
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      DATABASE_URL: postgresql://${POSTGRES_USER:-campus_resolve}:${POSTGRES_PASSWORD:-campus_resolve}@db:5432/${POSTGRES_DB:-campus_resolve}?schema=public
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-campus_resolve}:${POSTGRES_PASSWORD:-campus_resolve}@db:5432/${POSTGRES_DB:-campus_resolve}?schema=public}
       INSTITUTION_NAME: ${INSTITUTION_NAME:-Ghana Communication Technology University}
       INSTITUTION_EMAIL_DOMAINS: ${INSTITUTION_EMAIL_DOMAINS:-live.gctu.edu.gh}
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:-support@campusresolve.edu.gh}
@@ -130,6 +131,7 @@ services:
       dockerfile: apps/web/Dockerfile
       args:
         VITE_API_URL: ${VITE_API_URL:-}
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-${GOOGLE_CLIENT_ID:-}}
     restart: unless-stopped
     depends_on:
       - api

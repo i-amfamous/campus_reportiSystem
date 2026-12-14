@@ -176,7 +176,7 @@ export function MarketingLayout() {
           className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(64,123,217,0.55),rgba(45,212,191,0.45),transparent)]"
         />
 
-        <div className="relative mx-auto grid max-w-[1140px] gap-10 px-5 py-16 sm:px-8 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
+        <div className="relative mx-auto grid max-w-[1140px] gap-10 px-5 py-16 sm:px-8 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr]">
           <div className="space-y-4">
             <Link to="/" className="flex items-center gap-2.5">
               <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-brand-600 text-white">
@@ -212,6 +212,13 @@ export function MarketingLayout() {
               { label: 'Sign in', href: '/login' },
               { label: 'Create an account', href: '/register' },
               { label: 'Report an issue', href: '/login' },
+            ]}
+          />
+          <FooterColumn
+            title="Policies"
+            links={[
+              { label: 'Privacy notice', href: '/privacy' },
+              { label: 'Usage terms', href: '/terms' },
             ]}
           />
           <div className="space-y-3">

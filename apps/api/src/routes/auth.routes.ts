@@ -5,6 +5,7 @@ import {
   changePasswordSchema,
   deleteAccountSchema,
   forgotPasswordSchema,
+  googleLoginSchema,
   loginSchema,
   registerSchema,
   resendVerificationSchema,
@@ -94,6 +95,27 @@ authRouter.post(
 
 authRouter.post('/login', loginLimiter, validate(loginSchema), async (req, res) => {
   const result = await authService.login(req.body.email, req.body.password, requestMeta(req));
+  setSessionCookies(res, {
+    sessionId: result.sessionId,
+    sessionToken: result.sessionToken,
+    csrfToken: result.csrfToken,
+    expiresAt: result.expiresAt,
+  });
+  res.json({
+    user: {
+      id: result.user.id,
+      email: result.user.email,
+      fullName: result.user.fullName,
+      studentId: result.user.studentId,
+      emailVerified: result.user.emailVerifiedAt !== null,
+      accountStatus: result.user.accountStatus,
+    },
+    mustChangePassword: result.mustChangePassword,
+  });
+});
+
+authRouter.post('/google', loginLimiter, validate(googleLoginSchema), async (req, res) => {
+  const result = await authService.loginWithGoogle(req.body.credential, requestMeta(req));
   setSessionCookies(res, {
     sessionId: result.sessionId,
     sessionToken: result.sessionToken,

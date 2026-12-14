@@ -26,6 +26,7 @@
   "dependencies": {
     "@campus-resolve/shared": "*",
     "@prisma/client": "^6.1.0",
+    "argon2": "^0.45.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",

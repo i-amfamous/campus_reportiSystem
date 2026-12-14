@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { AcceptInvitationPage, LoginPage, VerifyOtpPage } from './AuthPages';
+import { AcceptInvitationPage, ForgotPasswordPage, LoginPage, RegisterPage, VerifyOtpPage } from './AuthPages';
 import { renderWithProviders, STUDENT_USER } from '../../test/utils';
 
 const TOKEN = 'invitation-token-value-1234567890';
@@ -12,6 +12,14 @@ function jsonResponse(payload: unknown, status = 200): Response {
     status,
     headers: { 'Content-Type': 'application/json' },
   });
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
 }
 
 function renderPage(route = `/staff-invitation?token=${TOKEN}`) {
@@ -45,6 +53,28 @@ describe('unverified sign-in', () => {
     );
   }
 
+  test('disables sign in while the login request is pending', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = renderAuthFlow();
+    const loginResponse = deferred<Response>();
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/api/v1/auth/login') && init?.method === 'POST') {
+        return loginResponse.promise;
+      }
+      if (url.includes('/api/v1/auth/me')) return jsonResponse({ user: null });
+      return jsonResponse({});
+    });
+
+    await user.type(screen.getByLabelText(/Email/), 'ama@example.edu');
+    await user.type(screen.getByLabelText(/Password/), 'Str0ng!Password1');
+    const submitButton = screen.getByRole('button', { name: 'Sign in' });
+    await user.click(submitButton);
+
+    await waitFor(() => expect(submitButton).toBeDisabled());
+    loginResponse.resolve(jsonResponse({ user: null }));
+  });
+
   test('sends the user to the verification page when the email is unverified', async () => {
     const user = userEvent.setup();
     const { fetchMock } = renderAuthFlow();
@@ -76,7 +106,7 @@ describe('unverified sign-in', () => {
         /Enter the 6-digit code sent to 10234567@live.gctu.edu.gh/,
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Verify & sign in' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Verification code digit 1')).toBeInTheDocument();
   });
 
   test('verifies the code and signs the user in with the password they just entered', async () => {
@@ -119,8 +149,6 @@ describe('unverified sign-in', () => {
       await user.type(input!, digit);
     }
 
-    await user.click(screen.getByRole('button', { name: 'Verify & sign in' }));
-
     expect(await screen.findByText('Home')).toBeInTheDocument();
     expect(loginAttempts).toBe(2);
   });
@@ -153,8 +181,6 @@ describe('unverified sign-in', () => {
     for (const [index, digit] of '123456'.split('').entries()) {
       await user.type(document.getElementById(`otp-${index}`)!, digit);
     }
-    await user.click(screen.getByRole('button', { name: 'Verify email' }));
-
     expect(
       await screen.findByText('The verification code is incorrect or has expired.'),
     ).toBeInTheDocument();
@@ -163,6 +189,98 @@ describe('unverified sign-in', () => {
     for (let index = 0; index < 6; index += 1) {
       expect((document.getElementById(`otp-${index}`) as HTMLInputElement).value).toBe('');
     }
+  });
+
+  test('accepts a pasted six-digit code and verifies it automatically', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = renderWithProviders(
+      <Routes>
+        <Route path="/verify-otp" element={<VerifyOtpPage />} />
+        <Route path="/login" element={<div>Sign in page</div>} />
+      </Routes>,
+      { user: null, route: '/verify-otp?email=10234567@live.gctu.edu.gh' },
+    );
+
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/api/v1/auth/verify-otp') && init?.method === 'POST') {
+        return jsonResponse({ verified: true });
+      }
+      return jsonResponse({});
+    });
+
+    await user.click(screen.getByLabelText('Verification code digit 1'));
+    await user.paste('654321');
+
+    expect(await screen.findByText('Sign in page')).toBeInTheDocument();
+    const verification = fetchMock.mock.calls.find(([url]) =>
+      String(url).includes('/api/v1/auth/verify-otp'),
+    );
+    expect(verification).toBeDefined();
+    expect(JSON.parse(String((verification![1] as RequestInit).body))).toEqual({
+      email: '10234567@live.gctu.edu.gh',
+      otp: '654321',
+    });
+  });
+});
+
+describe('student registration and password recovery', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  test('registers a student and continues directly to email verification', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = renderWithProviders(
+      <Routes>
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/verify-otp" element={<VerifyOtpPage />} />
+      </Routes>,
+      { user: null, route: '/register' },
+    );
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/api/v1/auth/register') && init?.method === 'POST') {
+        return jsonResponse({ email: '10234567@live.gctu.edu.gh', emailVerified: false }, 201);
+      }
+      return jsonResponse({});
+    });
+
+    await user.type(screen.getByLabelText(/Full name/), 'Ama Mensah');
+    await user.type(screen.getByLabelText(/Email/), '10234567@live.gctu.edu.gh');
+    await user.type(screen.getByLabelText(/Password/), 'C4mpusPassWord');
+    expect(screen.getByRole('link', { name: 'privacy notice' })).toHaveAttribute('href', '/privacy');
+    expect(screen.getByRole('link', { name: 'usage terms' })).toHaveAttribute('href', '/terms');
+    await user.click(screen.getByLabelText(/I accept the privacy notice/));
+    await user.click(screen.getByRole('button', { name: /Create account/ }));
+
+    expect(await screen.findByText(/Enter the 6-digit code sent to 10234567@live.gctu.edu.gh/)).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/api/v1/auth/register'))).toBe(true);
+  });
+
+  test('sends a password reset request and shows the privacy-safe confirmation', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = renderWithProviders(
+      <ForgotPasswordPage />,
+      { user: null, route: '/forgot-password' },
+    );
+    const resetResponse = deferred<Response>();
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/api/v1/auth/forgot-password') && init?.method === 'POST') {
+        return resetResponse.promise;
+      }
+      return jsonResponse({});
+    });
+
+    await user.type(screen.getByLabelText(/Email/), 'ama@example.edu');
+    const submitButton = screen.getByRole('button', { name: /Send reset link/ });
+    await user.click(submitButton);
+
+    await waitFor(() => expect(submitButton).toBeDisabled());
+    resetResponse.resolve(jsonResponse({ message: 'If the account exists, a password reset link has been sent.' }));
+
+    expect(await screen.findByText(/If the account exists, a password reset link has been sent/)).toBeInTheDocument();
   });
 });
 
