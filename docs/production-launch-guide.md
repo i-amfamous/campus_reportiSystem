@@ -89,8 +89,10 @@ origin (for example, `https://reports.your-campus.edu.gh`) to its Authorized
 JavaScript origins. Set that same client ID as both `GOOGLE_CLIENT_ID` for the
 API and `VITE_GOOGLE_CLIENT_ID` for the web build. Rebuild/redeploy the web
 image after changing the `VITE_` value. No client secret belongs in the browser.
-Google sign-in only signs into an existing Campus Resolve account with the same
-verified email; it does not create accounts or grant roles.
+Google sign-in does not grant roles. An email that has no Campus
+Resolve account yet creates a student account, and the new user receives a
+welcome email. Existing accounts are only signed into (and accounts with a
+temporary password must change it first).
 
 Verify the sending domain with Resend before relying on account verification,
 password resets, invitations or ticket notifications. `EMAIL_PROVIDER=console`

@@ -10,19 +10,20 @@
  * `system_settings` lock: it must not deliver a notification against a
  * half-restored system.
  */
-import { Buffer } from 'node:buffer';
-import crypto from 'node:crypto';
-import { createWriteStream } from 'node:fs';
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import { pipeline } from 'node:stream/promises';
-import zlib from 'node:zlib';
-import { prisma } from '../../lib/prisma';
-import { clock } from '../../config/clock';
-import { backupRoot, getConfig, storageRoot } from '../../config/env';
-import { badRequest, conflict } from '../../lib/errors';
-import { extractTar, tarEndChunk, tarEntryChunks } from '../../lib/tar';
-import { storageProvider } from '../../services/storage.service';
+import { Buffer } from "node:buffer";
+import crypto from "node:crypto";
+import { createWriteStream } from "node:fs";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { pipeline } from "node:stream/promises";
+import zlib from "node:zlib";
+import { prisma } from "../../lib/prisma";
+import { clock } from "../../config/clock";
+import { backupRoot, getConfig, storageRoot } from "../../config/env";
+import { badRequest, conflict } from "../../lib/errors";
+import { extractTar, tarEndChunk, tarEntryChunks } from "../../lib/tar";
+import { storageProvider } from "../../services/storage.service";
+import { queueNotification } from "../notifications/notification.service";
 import {
   ATTACHMENT_PREFIX,
   BACKUP_TABLES,
@@ -37,17 +38,17 @@ import {
   serializeRow,
   type BackupManifest,
   type BackupTable,
-} from './archive';
+} from "./archive";
 
 /** Advisory lock key that serialises concurrent restores. */
 const RESTORE_ADVISORY_LOCK = 817_204_773;
 
 /** The `system_settings` key that tells the worker to hold back. */
-export const RESTORE_LOCK_KEY = 'system.restoreLock';
+export const RESTORE_LOCK_KEY = "system.restoreLock";
 
 const BACKUP_ID_PATTERN = /^campus-resolve-backup-\d{8}T\d{6}Z-[0-9a-f]{8}$/;
-const ARCHIVE_SUFFIX = '.tar.gz';
-const SIDECAR_SUFFIX = '.json';
+const ARCHIVE_SUFFIX = ".tar.gz";
+const SIDECAR_SUFFIX = ".json";
 
 type Row = Record<string, unknown>;
 
@@ -89,7 +90,7 @@ export interface RestoreSummary {
 /** Rejects anything that is not a backup id this service produced. */
 function assertValidBackupId(id: string): string {
   if (!BACKUP_ID_PATTERN.test(id)) {
-    throw badRequest('That is not a valid backup identifier.');
+    throw badRequest("That is not a valid backup identifier.");
   }
   return id;
 }
@@ -109,9 +110,11 @@ async function readTables(): Promise<Map<BackupTable, string>> {
   for (const table of BACKUP_TABLES) {
     const rows = await models[table].findMany();
     const lines = rows
-      .filter((row) => !(table === 'systemSetting' && row.key === RESTORE_LOCK_KEY))
+      .filter(
+        (row) => !(table === "systemSetting" && row.key === RESTORE_LOCK_KEY),
+      )
       .map((row) => serializeRow(row));
-    payloads.set(table, lines.length > 0 ? `${lines.join('\n')}\n` : '');
+    payloads.set(table, lines.length > 0 ? `${lines.join("\n")}\n` : "");
   }
   return payloads;
 }
@@ -124,7 +127,7 @@ async function writeArchive(
   target: string,
   payloads: Map<BackupTable, string>,
   attachments: { storageKey: string; data: Buffer }[],
-  manifestBase: Omit<BackupManifest, 'dataChecksum' | 'tables' | 'attachments'>,
+  manifestBase: Omit<BackupManifest, "dataChecksum" | "tables" | "attachments">,
 ): Promise<BackupManifest> {
   const checksum = new ChecksumBuilder();
   const tables: { name: string; rows: number }[] = [];
@@ -133,14 +136,14 @@ async function writeArchive(
   const entries: (() => AsyncGenerator<Buffer>)[] = [];
 
   for (const table of BACKUP_TABLES) {
-    const payload = payloads.get(table) ?? '';
+    const payload = payloads.get(table) ?? "";
     checksum.update(payload);
-    const rows = payload === '' ? 0 : payload.trimEnd().split('\n').length;
+    const rows = payload === "" ? 0 : payload.trimEnd().split("\n").length;
     tables.push({ name: table, rows });
     entries.push(async function* tableEntry() {
       yield* tarEntryChunks({
         name: dataPath(table),
-        data: Buffer.from(payload, 'utf8'),
+        data: Buffer.from(payload, "utf8"),
         mtime: clock.now(),
       });
     });
@@ -167,7 +170,7 @@ async function writeArchive(
   entries.push(async function* manifestEntry() {
     yield* tarEntryChunks({
       name: MANIFEST_PATH,
-      data: Buffer.from(JSON.stringify(manifest, null, 2), 'utf8'),
+      data: Buffer.from(JSON.stringify(manifest, null, 2), "utf8"),
       mtime: clock.now(),
     });
   });
@@ -179,14 +182,23 @@ async function writeArchive(
     yield tarEndChunk();
   })();
 
-  await pipeline(source, zlib.createGzip({ level: 6 }), createWriteStream(target));
+  await pipeline(
+    source,
+    zlib.createGzip({ level: 6 }),
+    createWriteStream(target),
+  );
 
   return manifest;
 }
 
 /** Reads every attachment referenced by the database. */
-async function readAttachments(): Promise<{ stored: { storageKey: string; data: Buffer }[]; missing: string[] }> {
-  const rows = await prisma.ticketAttachment.findMany({ select: { storageKey: true } });
+async function readAttachments(): Promise<{
+  stored: { storageKey: string; data: Buffer }[];
+  missing: string[];
+}> {
+  const rows = await prisma.ticketAttachment.findMany({
+    select: { storageKey: true },
+  });
   const stored: { storageKey: string; data: Buffer }[] = [];
   const missing: string[] = [];
   for (const row of rows) {
@@ -204,30 +216,33 @@ async function readAttachments(): Promise<{ stored: { storageKey: string; data: 
  * Creates a backup and returns its summary. The manifest is also written next
  * to the archive so the list can be rendered without unpacking anything.
  */
-export async function createBackup(
-  createdBy: { id: string; email: string; fullName: string },
-): Promise<BackupSummary> {
-  const id = `campus-resolve-backup-${clock.now().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z')}-${crypto
-    .randomBytes(4)
-    .toString('hex')}`;
+export async function createBackup(createdBy: {
+  id: string;
+  email: string;
+  fullName: string;
+}): Promise<BackupSummary> {
+  const id = `campus-resolve-backup-${clock
+    .now()
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d+Z$/, "Z")}-${crypto.randomBytes(4).toString("hex")}`;
   const target = archivePath(id);
 
   const payloads = await readTables();
   const { stored, missing } = await readAttachments();
 
-  const manifest = await writeArchive(
-    target,
-    payloads,
-    stored,
-    {
-      format: BACKUP_FORMAT,
-      version: BACKUP_VERSION,
-      createdAt: clock.now().toISOString(),
-      createdBy,
-    },
-  );
+  const manifest = await writeArchive(target, payloads, stored, {
+    format: BACKUP_FORMAT,
+    version: BACKUP_VERSION,
+    createdAt: clock.now().toISOString(),
+    createdBy,
+  });
 
-  await fs.writeFile(sidecarPath(id), JSON.stringify(manifest, null, 2), 'utf8');
+  await fs.writeFile(
+    sidecarPath(id),
+    JSON.stringify(manifest, null, 2),
+    "utf8",
+  );
 
   const stat = await fs.stat(target);
   const summary: BackupSummary = {
@@ -243,6 +258,11 @@ export async function createBackup(
   };
 
   await pruneOldBackups();
+
+  await notifyAdmins(
+    `A backup was created: ${summary.filename} (${summary.sizeBytes} bytes, ${summary.tables} tables, ${summary.rows} rows).`,
+  );
+
   return summary;
 }
 
@@ -257,14 +277,19 @@ export async function listBackups(): Promise<BackupSummary[]> {
     const id = entry.name.slice(0, -SIDECAR_SUFFIX.length);
     if (!BACKUP_ID_PATTERN.test(id)) continue;
     try {
-      const manifest = JSON.parse(await fs.readFile(path.join(root, entry.name), 'utf8')) as BackupManifest;
+      const manifest = JSON.parse(
+        await fs.readFile(path.join(root, entry.name), "utf8"),
+      ) as BackupManifest;
       const stat = await fs.stat(archivePath(id));
       summaries.push({
         id,
         filename: `${id}${ARCHIVE_SUFFIX}`,
         sizeBytes: stat.size,
         createdAt: manifest.createdAt,
-        createdBy: manifest.createdBy?.fullName || manifest.createdBy?.email || 'Unknown',
+        createdBy:
+          manifest.createdBy?.fullName ||
+          manifest.createdBy?.email ||
+          "Unknown",
         tables: manifest.tables.length,
         rows: manifest.tables.reduce((total, table) => total + table.rows, 0),
         attachments: manifest.attachments.count,
@@ -289,6 +314,7 @@ export async function deleteBackup(id: string): Promise<void> {
   assertValidBackupId(id);
   await fs.rm(archivePath(id), { force: true });
   await fs.rm(sidecarPath(id), { force: true });
+  await notifyAdmins(`A backup was deleted: ${id}.`);
 }
 
 /** Removes the oldest archives so the directory does not grow without bound. */
@@ -301,8 +327,26 @@ async function pruneOldBackups(): Promise<void> {
   }
 }
 
+/** Tells every super administrator about a platform-level event. */
+async function notifyAdmins(detail: string): Promise<void> {
+  const admins = await prisma.user.findMany({
+    where: { roles: { some: { role: { name: "SUPER_ADMIN" } } } },
+    select: { id: true },
+  });
+  for (const admin of admins) {
+    await queueNotification({
+      recipientId: admin.id,
+      type: "SYSTEM_ADMIN_ALERT",
+      idempotencyKey: `system-admin-alert:${detail}:${admin.id}`,
+      payload: { detail },
+    });
+  }
+}
+
 export async function isRestoreInProgress(): Promise<boolean> {
-  const lock = await prisma.systemSetting.findUnique({ where: { key: RESTORE_LOCK_KEY } });
+  const lock = await prisma.systemSetting.findUnique({
+    where: { key: RESTORE_LOCK_KEY },
+  });
   const value = lock?.value as { active?: boolean } | undefined;
   return value?.active === true;
 }
@@ -325,7 +369,9 @@ async function clearRestoreLock(): Promise<void> {
  * Writes the archived attachments back into the attachment directory and
  * removes any file that the archive does not contain.
  */
-async function restoreAttachments(files: Map<string, Buffer>): Promise<{ restored: number; missing: number }> {
+async function restoreAttachments(
+  files: Map<string, Buffer>,
+): Promise<{ restored: number; missing: number }> {
   const root = storageRoot();
   const written = new Set<string>();
   let restored = 0;
@@ -353,9 +399,11 @@ async function restoreAttachments(files: Map<string, Buffer>): Promise<{ restore
 }
 
 /** Every file in the attachment directory, as storage keys. */
-async function listStorageFiles(root: string, prefix = ''): Promise<string[]> {
+async function listStorageFiles(root: string, prefix = ""): Promise<string[]> {
   const directory = path.resolve(root, prefix);
-  const entries = await fs.readdir(directory, { withFileTypes: true }).catch(() => []);
+  const entries = await fs
+    .readdir(directory, { withFileTypes: true })
+    .catch(() => []);
   const keys: string[] = [];
   for (const entry of entries) {
     const key = prefix ? `${prefix}/${entry.name}` : entry.name;
@@ -382,32 +430,39 @@ export async function restoreBackup(
   try {
     tar = zlib.gunzipSync(archive);
   } catch {
-    throw badRequest('That file is not a readable Campus Resolve backup archive.');
+    throw badRequest(
+      "That file is not a readable Campus Resolve backup archive.",
+    );
   }
 
   const files = extractTar(tar);
   const manifestRaw = files.get(MANIFEST_PATH);
-  if (!manifestRaw) throw badRequest('The archive has no manifest and cannot be restored.');
+  if (!manifestRaw)
+    throw badRequest("The archive has no manifest and cannot be restored.");
 
   let manifest: BackupManifest;
   try {
-    manifest = JSON.parse(manifestRaw.toString('utf8')) as BackupManifest;
+    manifest = JSON.parse(manifestRaw.toString("utf8")) as BackupManifest;
   } catch {
-    throw badRequest('The archive manifest is corrupt and cannot be restored.');
+    throw badRequest("The archive manifest is corrupt and cannot be restored.");
   }
   assertUsableManifest(manifest);
 
   // Verify the data section before anything is touched.
   const checksum = new ChecksumBuilder();
   for (const table of BACKUP_TABLES) {
-    checksum.update(files.get(dataPath(table))?.toString('utf8') ?? '');
+    checksum.update(files.get(dataPath(table))?.toString("utf8") ?? "");
   }
   if (checksum.digest() !== manifest.dataChecksum) {
-    throw badRequest('The archive is corrupted: its contents do not match its checksum.');
+    throw badRequest(
+      "The archive is corrupted: its contents do not match its checksum.",
+    );
   }
 
   if (await isRestoreInProgress()) {
-    throw conflict('Another restore is already running. Wait for it to finish.');
+    throw conflict(
+      "Another restore is already running. Wait for it to finish.",
+    );
   }
 
   await setRestoreLock(true, actorId);
@@ -416,7 +471,7 @@ export async function restoreBackup(
     const tableRows = new Map<BackupTable, Row[]>();
     for (const table of BACKUP_TABLES) {
       const payload = files.get(dataPath(table));
-      tableRows.set(table, payload ? parseRows(payload.toString('utf8')) : []);
+      tableRows.set(table, payload ? parseRows(payload.toString("utf8")) : []);
     }
 
     await prisma.$transaction(
@@ -432,8 +487,10 @@ export async function restoreBackup(
         // lives in `system_settings` and must survive the rewrite, otherwise
         // the worker would be released half way through the restore.
         for (const table of [...BACKUP_TABLES].reverse()) {
-          if (table === 'systemSetting') {
-            await models[table].deleteMany({ where: { key: { not: RESTORE_LOCK_KEY } } });
+          if (table === "systemSetting") {
+            await models[table].deleteMany({
+              where: { key: { not: RESTORE_LOCK_KEY } },
+            });
           } else {
             await models[table].deleteMany();
           }
@@ -441,7 +498,7 @@ export async function restoreBackup(
 
         for (const table of BACKUP_TABLES) {
           let rows = tableRows.get(table) ?? [];
-          if (table === 'systemSetting') {
+          if (table === "systemSetting") {
             rows = rows.filter((row) => row.key !== RESTORE_LOCK_KEY);
           }
           if (rows.length === 0) continue;
@@ -455,8 +512,8 @@ export async function restoreBackup(
 
     // Any job that was running when the archive was taken is re-queued.
     await prisma.job.updateMany({
-      where: { status: 'RUNNING' },
-      data: { status: 'PENDING', lockedBy: null, lockedAt: null },
+      where: { status: "RUNNING" },
+      data: { status: "PENDING", lockedBy: null, lockedAt: null },
     });
 
     const { restored } = await restoreAttachments(files);

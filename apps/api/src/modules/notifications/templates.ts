@@ -1,4 +1,8 @@
-import { STATUS_LABELS, type NotificationType, type TicketStatus } from '@campus-resolve/shared';
+import {
+  STATUS_LABELS,
+  type NotificationType,
+  type TicketStatus,
+} from "@campus-resolve/shared";
 
 export interface TemplateTicket {
   referenceNumber: string;
@@ -41,16 +45,16 @@ export interface RenderedEmail {
 
 export function escapeHtml(value: string): string {
   return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function formatDate(value: Date | undefined): string {
-  if (!value) return 'Not set';
-  return value.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+  if (!value) return "Not set";
+  return value.toISOString().replace("T", " ").slice(0, 16) + " UTC";
 }
 
 function truncate(value: string, length = 600): string {
@@ -58,7 +62,11 @@ function truncate(value: string, length = 600): string {
   return `${value.slice(0, length)}…`;
 }
 
-export function ticketLink(appUrl: string, referenceNumber: string, path = '/tickets'): string {
+export function ticketLink(
+  appUrl: string,
+  referenceNumber: string,
+  path = "/tickets",
+): string {
   return `${appUrl}${path}?reference=${encodeURIComponent(referenceNumber)}`;
 }
 
@@ -67,45 +75,67 @@ export function ticketLink(appUrl: string, referenceNumber: string, path = '/tic
  * format required by PRD §9.4.
  */
 const SUBJECTS: Record<NotificationType, (ctx: TemplateContext) => string> = {
-  EMAIL_VERIFICATION: () => 'Verify your Campus Resolve email address',
-  REGISTRATION_CONFIRMED: (ctx) => `Welcome to Campus Resolve, ${ctx.recipientName}`,
-  PASSWORD_RESET: () => 'Reset your Campus Resolve password',
-  STAFF_INVITATION: () => 'Campus Resolve staff invitation',
-  ACCOUNT_CREDENTIALS: () => 'Your Campus Resolve sign-in details',
-  ACCOUNT_SUSPENDED: () => 'Your Campus Resolve account has been suspended',
+  EMAIL_VERIFICATION: () => "Verify your Campus Resolve email address",
+  REGISTRATION_CONFIRMED: (ctx) =>
+    `Welcome to Campus Resolve, ${ctx.recipientName}`,
+  PASSWORD_RESET: () => "Reset your Campus Resolve password",
+  STAFF_INVITATION: () => "Campus Resolve staff invitation",
+  ACCOUNT_CREDENTIALS: () => "Your Campus Resolve sign-in details",
+  ACCOUNT_SUSPENDED: () => "Your Campus Resolve account has been suspended",
 
-  TICKET_SUBMITTED: (ctx) => `Report received: ${ctx.ticket?.referenceNumber ?? ''}`.trim(),
+  TICKET_SUBMITTED: (ctx) =>
+    `Report received: ${ctx.ticket?.referenceNumber ?? ""}`.trim(),
   TICKET_ACKNOWLEDGED: (ctx) =>
-    `${ctx.ticket?.referenceNumber ?? 'Your report'} has been acknowledged`,
-  TICKET_ASSIGNED: (ctx) => `${ctx.ticket?.referenceNumber ?? 'Your report'} has been assigned`,
-  TICKET_REASSIGNED: (ctx) => `${ctx.ticket?.referenceNumber ?? 'Your report'} has been reassigned`,
-  TICKET_STATUS_CHANGED: (ctx) => `Update on ${ctx.ticket?.referenceNumber ?? 'your report'}`,
+    `${ctx.ticket?.referenceNumber ?? "Your report"} has been acknowledged`,
+  TICKET_ASSIGNED: (ctx) =>
+    `${ctx.ticket?.referenceNumber ?? "Your report"} has been assigned`,
+  TICKET_REASSIGNED: (ctx) =>
+    `${ctx.ticket?.referenceNumber ?? "Your report"} has been reassigned`,
+  TICKET_STATUS_CHANGED: (ctx) =>
+    `Update on ${ctx.ticket?.referenceNumber ?? "your report"}`,
   TICKET_INFO_REQUESTED: (ctx) =>
-    `More information needed for ${ctx.ticket?.referenceNumber ?? ''}`.trim(),
-  TICKET_REPLY: (ctx) => `New reply on ${ctx.ticket?.referenceNumber ?? 'your report'}`,
-  TICKET_ESCALATED: (ctx) => `${ctx.ticket?.referenceNumber ?? 'Your report'} has been escalated`,
-  TICKET_RESOLVED: (ctx) => `${ctx.ticket?.referenceNumber ?? 'Your report'} has been resolved`,
-  TICKET_REOPENED: (ctx) => `${ctx.ticket?.referenceNumber ?? 'Your report'} has been reopened`,
-  TICKET_CLOSED: (ctx) => `${ctx.ticket?.referenceNumber ?? 'Your report'} has been closed`,
-  TICKET_WITHDRAWN: (ctx) => `${ctx.ticket?.referenceNumber ?? 'Your report'} has been withdrawn`,
+    `More information needed for ${ctx.ticket?.referenceNumber ?? ""}`.trim(),
+  TICKET_REPLY: (ctx) =>
+    `New reply on ${ctx.ticket?.referenceNumber ?? "your report"}`,
+  TICKET_ESCALATED: (ctx) =>
+    `${ctx.ticket?.referenceNumber ?? "Your report"} has been escalated`,
+  TICKET_RESOLVED: (ctx) =>
+    `${ctx.ticket?.referenceNumber ?? "Your report"} has been resolved`,
+  TICKET_REOPENED: (ctx) =>
+    `${ctx.ticket?.referenceNumber ?? "Your report"} has been reopened`,
+  TICKET_CLOSED: (ctx) =>
+    `${ctx.ticket?.referenceNumber ?? "Your report"} has been closed`,
+  TICKET_WITHDRAWN: (ctx) =>
+    `${ctx.ticket?.referenceNumber ?? "Your report"} has been withdrawn`,
   FEEDBACK_REQUESTED: (ctx) =>
-    `Please rate the support you received for ${ctx.ticket?.referenceNumber ?? ''}`.trim(),
+    `Please rate the support you received for ${ctx.ticket?.referenceNumber ?? ""}`.trim(),
 
   STAFF_TICKET_ASSIGNED: (ctx) =>
-    `New ticket assigned to you: ${ctx.ticket?.referenceNumber ?? ''}`.trim(),
+    `New ticket assigned to you: ${ctx.ticket?.referenceNumber ?? ""}`.trim(),
   STAFF_TICKET_REASSIGNED: (ctx) =>
-    `Ticket reassigned to you: ${ctx.ticket?.referenceNumber ?? ''}`.trim(),
-  STAFF_TICKET_REPLIED: (ctx) => `Student replied on ${ctx.ticket?.referenceNumber ?? ''}`.trim(),
-  STAFF_TICKET_ESCALATED: (ctx) => `Escalated: ${ctx.ticket?.referenceNumber ?? ''}`.trim(),
+    `Ticket reassigned to you: ${ctx.ticket?.referenceNumber ?? ""}`.trim(),
+  STAFF_TICKET_REPLIED: (ctx) =>
+    `Student replied on ${ctx.ticket?.referenceNumber ?? ""}`.trim(),
+  STAFF_TICKET_ESCALATED: (ctx) =>
+    `Escalated: ${ctx.ticket?.referenceNumber ?? ""}`.trim(),
   STAFF_TICKET_QUEUED: (ctx) =>
-    `Ticket routed to your department queue: ${ctx.ticket?.referenceNumber ?? ''}`.trim(),
+    `Ticket routed to your department queue: ${ctx.ticket?.referenceNumber ?? ""}`.trim(),
   STAFF_REMINDER_DUE: (ctx) =>
-    `Action required: Untouched student ticket ${ctx.ticket?.referenceNumber ?? ''}`.trim(),
+    `Action required: Untouched student ticket ${ctx.ticket?.referenceNumber ?? ""}`.trim(),
   STAFF_SLA_WARNING: (ctx) =>
-    `Service target approaching: ${ctx.ticket?.referenceNumber ?? ''}`.trim(),
+    `Service target approaching: ${ctx.ticket?.referenceNumber ?? ""}`.trim(),
   STAFF_SLA_BREACHED: (ctx) =>
-    `Service target breached: ${ctx.ticket?.referenceNumber ?? ''}`.trim(),
-  SYSTEM_ADMIN_ALERT: (ctx) => `Campus Resolve alert: ${ctx.detail ?? 'system notification'}`,
+    `Service target breached: ${ctx.ticket?.referenceNumber ?? ""}`.trim(),
+  SYSTEM_ADMIN_ALERT: (ctx) =>
+    `Campus Resolve alert: ${ctx.detail ?? "system notification"}`,
+  GOOGLE_WELCOME: (ctx) => `Welcome to Campus Resolve, ${ctx.recipientName}`,
+  PASSWORD_CHANGED: () => "Your Campus Resolve password was changed",
+  ACCOUNT_LOCKED: () => "Your Campus Resolve account was temporarily locked",
+  ACCOUNT_REACTIVATED: () => "Your Campus Resolve account has been restored",
+  ACCOUNT_DEACTIVATED: () => "Your Campus Resolve account has been deactivated",
+  ROLE_CHANGED: () => "Your Campus Resolve access was updated",
+  FEEDBACK_RECEIVED: (ctx) =>
+    `New feedback on ${ctx.ticket?.referenceNumber ?? "a resolved ticket"}`,
 };
 
 function layout(ctx: TemplateContext, bodyHtml: string): string {
@@ -114,7 +144,7 @@ function layout(ctx: TemplateContext, bodyHtml: string): string {
   <table role="presentation" style="max-width:640px;margin:0 auto;background:#ffffff;border-radius:12px;padding:28px">
     <tr><td>
       <p style="margin:0 0 4px;font-size:13px;color:#475569;letter-spacing:.06em;text-transform:uppercase">${escapeHtml(ctx.institutionName)} · Campus Resolve</p>
-      <h1 style="margin:0 0 16px;font-size:20px;line-height:1.3">${escapeHtml(ctx.actionLabel ?? 'Notification')}</h1>
+      <h1 style="margin:0 0 16px;font-size:20px;line-height:1.3">${escapeHtml(ctx.actionLabel ?? "Notification")}</h1>
       ${bodyHtml}
       ${buttonHtml(ctx)}
       <p style="margin:28px 0 0;font-size:12px;color:#64748b">This is an automated message from Campus Resolve. Please do not reply to this email.</p>
@@ -124,18 +154,18 @@ function layout(ctx: TemplateContext, bodyHtml: string): string {
 }
 
 function ticketSummaryHtml(ctx: TemplateContext): string {
-  if (!ctx.ticket) return '';
+  if (!ctx.ticket) return "";
   const rows: Array<[string, string]> = [
-    ['Ticket', ctx.ticket.referenceNumber],
-    ['Category', ctx.ticket.categoryName ?? 'Not set'],
-    ['Department', ctx.ticket.departmentName ?? 'Not set'],
-    ['Submitted', formatDate(ctx.ticket.submittedAt)],
-    ['Current status', STATUS_LABELS[ctx.ticket.status]],
+    ["Ticket", ctx.ticket.referenceNumber],
+    ["Category", ctx.ticket.categoryName ?? "Not set"],
+    ["Department", ctx.ticket.departmentName ?? "Not set"],
+    ["Submitted", formatDate(ctx.ticket.submittedAt)],
+    ["Current status", STATUS_LABELS[ctx.ticket.status]],
   ];
   if (ctx.ticket.assignedOfficerName)
-    rows.push(['Assigned officer', ctx.ticket.assignedOfficerName]);
-  if (ctx.ticket.nextAction) rows.push(['Next action', ctx.ticket.nextAction]);
-  if (ctx.dueAt) rows.push(['Due', formatDate(ctx.dueAt)]);
+    rows.push(["Assigned officer", ctx.ticket.assignedOfficerName]);
+  if (ctx.ticket.nextAction) rows.push(["Next action", ctx.ticket.nextAction]);
+  if (ctx.dueAt) rows.push(["Due", formatDate(ctx.dueAt)]);
 
   return `<table role="presentation" style="width:100%;border-collapse:collapse;font-size:14px">
     ${rows
@@ -144,81 +174,90 @@ function ticketSummaryHtml(ctx: TemplateContext): string {
           `<tr><td style="padding:6px 12px 6px 0;color:#64748b;white-space:nowrap;vertical-align:top">${escapeHtml(label)}</td>
            <td style="padding:6px 0;color:#0f172a;font-weight:600">${escapeHtml(value)}</td></tr>`,
       )
-      .join('')}
+      .join("")}
   </table>`;
 }
 
 function ticketSummaryText(ctx: TemplateContext): string {
-  if (!ctx.ticket) return '';
+  if (!ctx.ticket) return "";
   const lines = [
     `- Ticket: ${ctx.ticket.referenceNumber}`,
-    ctx.ticket.categoryName ? `- Category: ${ctx.ticket.categoryName}` : undefined,
-    ctx.ticket.departmentName ? `- Department: ${ctx.ticket.departmentName}` : undefined,
+    ctx.ticket.categoryName
+      ? `- Category: ${ctx.ticket.categoryName}`
+      : undefined,
+    ctx.ticket.departmentName
+      ? `- Department: ${ctx.ticket.departmentName}`
+      : undefined,
     `- Submitted: ${formatDate(ctx.ticket.submittedAt)}`,
     `- Current status: ${STATUS_LABELS[ctx.ticket.status]}`,
     ctx.ticket.assignedOfficerName
       ? `- Assigned officer: ${ctx.ticket.assignedOfficerName}`
       : undefined,
-    ctx.ticket.nextAction ? `- Next action: ${ctx.ticket.nextAction}` : undefined,
+    ctx.ticket.nextAction
+      ? `- Next action: ${ctx.ticket.nextAction}`
+      : undefined,
     ctx.dueAt ? `- Due: ${formatDate(ctx.dueAt)}` : undefined,
   ].filter(Boolean);
-  return lines.join('\n');
+  return lines.join("\n");
 }
 
 function buttonHtml(ctx: TemplateContext): string {
-  if (!ctx.actionUrl) return '';
-  return `<p style="margin:22px 0 0"><a href="${escapeHtml(ctx.actionUrl)}" style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;padding:11px 18px;border-radius:8px;font-size:14px;font-weight:600">${escapeHtml(ctx.actionLabel ?? 'Open Campus Resolve')}</a></p>
+  if (!ctx.actionUrl) return "";
+  return `<p style="margin:22px 0 0"><a href="${escapeHtml(ctx.actionUrl)}" style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;padding:11px 18px;border-radius:8px;font-size:14px;font-weight:600">${escapeHtml(ctx.actionLabel ?? "Open Campus Resolve")}</a></p>
   <p style="margin:10px 0 0;font-size:12px;color:#64748b">Or paste this link into your browser: ${escapeHtml(ctx.actionUrl)}</p>`;
 }
 
 function buttonText(ctx: TemplateContext): string {
-  if (!ctx.actionUrl) return '';
-  return `\n${ctx.actionLabel ?? 'Open Campus Resolve'}: ${ctx.actionUrl}\n`;
+  if (!ctx.actionUrl) return "";
+  return `\n${ctx.actionLabel ?? "Open Campus Resolve"}: ${ctx.actionUrl}\n`;
 }
 
 /**
  * Renders an email for a notification type. Staff emails intentionally omit
  * student identity and message content (PRD §9.4, §19).
  */
-export function renderEmail(type: NotificationType, ctx: TemplateContext): RenderedEmail {
+export function renderEmail(
+  type: NotificationType,
+  ctx: TemplateContext,
+): RenderedEmail {
   const subject = SUBJECTS[type](ctx);
   const textParts: string[] = [];
   const htmlParts: string[] = [];
 
   switch (type) {
-    case 'EMAIL_VERIFICATION': {
+    case "EMAIL_VERIFICATION": {
       textParts.push(
         `Hello ${ctx.recipientName},`,
-        '',
-        'Confirm your email address to activate your Campus Resolve account.',
-        '',
-        `Your verification code is: ${ctx.token ?? ''}`,
-        '',
-        'The code expires in 10 minutes. If you did not request an account, ignore this message.',
+        "",
+        "Confirm your email address to activate your Campus Resolve account.",
+        "",
+        `Your verification code is: ${ctx.token ?? ""}`,
+        "",
+        "The code expires in 10 minutes. If you did not request an account, ignore this message.",
       );
       htmlParts.push(
         `<p>Hello ${escapeHtml(ctx.recipientName)},</p>
          <p>Confirm your email address to activate your Campus Resolve account.</p>
-         <p style="font-size:16px;font-weight:600;letter-spacing:2px;background:#f1f5f9;padding:12px;border-radius:8px;text-align:center">${escapeHtml(ctx.token ?? '')}</p>
+         <p style="font-size:16px;font-weight:600;letter-spacing:2px;background:#f1f5f9;padding:12px;border-radius:8px;text-align:center">${escapeHtml(ctx.token ?? "")}</p>
          <p style="font-size:12px;color:#64748b">This code expires in 10 minutes.</p>`,
       );
       return {
         subject,
-        text: textParts.join('\n'),
-        html: layout(ctx, htmlParts.join('')),
+        text: textParts.join("\n"),
+        html: layout(ctx, htmlParts.join("")),
       };
     }
 
-    case 'PASSWORD_RESET': {
-      const link = `${ctx.appUrl}/reset-password?token=${encodeURIComponent(ctx.token ?? '')}`;
+    case "PASSWORD_RESET": {
+      const link = `${ctx.appUrl}/reset-password?token=${encodeURIComponent(ctx.token ?? "")}`;
       textParts.push(
         `Hello ${ctx.recipientName},`,
-        '',
-        'A password reset was requested for your Campus Resolve account.',
-        '',
+        "",
+        "A password reset was requested for your Campus Resolve account.",
+        "",
         `Reset link: ${link}`,
-        '',
-        'The link expires in 60 minutes. If you did not request this, no action is required.',
+        "",
+        "The link expires in 60 minutes. If you did not request this, no action is required.",
       );
       htmlParts.push(
         `<p>Hello ${escapeHtml(ctx.recipientName)},</p>
@@ -227,21 +266,21 @@ export function renderEmail(type: NotificationType, ctx: TemplateContext): Rende
       );
       return {
         subject,
-        text: textParts.join('\n'),
+        text: textParts.join("\n"),
         html: layout(
-          { ...ctx, actionUrl: link, actionLabel: 'Reset my password' },
-          htmlParts.join(''),
+          { ...ctx, actionUrl: link, actionLabel: "Reset my password" },
+          htmlParts.join(""),
         ),
       };
     }
 
-    case 'STAFF_INVITATION': {
-      const link = `${ctx.appUrl}/staff-invitation?token=${encodeURIComponent(ctx.token ?? '')}`;
+    case "STAFF_INVITATION": {
+      const link = `${ctx.appUrl}/staff-invitation?token=${encodeURIComponent(ctx.token ?? "")}`;
       textParts.push(
         `Hello ${ctx.recipientName},`,
-        '',
-        'You have been invited to join Campus Resolve as a staff member.',
-        '',
+        "",
+        "You have been invited to join Campus Resolve as a staff member.",
+        "",
         `Accept the invitation: ${link}`,
       );
       htmlParts.push(
@@ -250,69 +289,71 @@ export function renderEmail(type: NotificationType, ctx: TemplateContext): Rende
       );
       return {
         subject,
-        text: textParts.join('\n'),
+        text: textParts.join("\n"),
         html: layout(
-          { ...ctx, actionUrl: link, actionLabel: 'Accept your invitation' },
-          htmlParts.join(''),
+          { ...ctx, actionUrl: link, actionLabel: "Accept your invitation" },
+          htmlParts.join(""),
         ),
       };
     }
 
-    case 'ACCOUNT_CREDENTIALS': {
+    case "ACCOUNT_CREDENTIALS": {
       const signIn = `${ctx.appUrl}/login`;
       const credentials = [
-        ['Email address', ctx.accountEmail ?? ''],
-        ['Password', ctx.accountPassword ?? ''],
-        ['Role', ctx.roleLabel ?? ''],
+        ["Email address", ctx.accountEmail ?? ""],
+        ["Password", ctx.accountPassword ?? ""],
+        ["Role", ctx.roleLabel ?? ""],
       ];
       const intro = ctx.passwordReset
-        ? 'An administrator has reset the password for your Campus Resolve account. These are your updated sign-in details.'
-        : 'An account has been set up for you on Campus Resolve. These are your sign-in details.';
+        ? "An administrator has reset the password for your Campus Resolve account. These are your updated sign-in details."
+        : "An account has been set up for you on Campus Resolve. These are your sign-in details.";
       textParts.push(
         `Hello ${ctx.recipientName},`,
-        '',
+        "",
         intro,
-        '',
+        "",
         ...credentials.map(([label, value]) => `- ${label}: ${value}`),
-        '',
+        "",
         `Sign in: ${signIn}`,
-        '',
-        'Sign in and change the password from your profile as soon as you can.',
+        "",
+        "Sign in and change the password from your profile as soon as you can.",
       );
       htmlParts.push(
         `<p>Hello ${escapeHtml(ctx.recipientName)},</p>
          <p>${escapeHtml(intro)}</p>
          <table role="presentation" style="width:100%;border-collapse:collapse;font-size:14px">
            ${credentials
-             .map(
-                 (row) => {
-                   const label = String(row[0] ?? '');
-                   const value = row[1] == null ? '' : String(row[1]);
-                   return `<tr><td style="padding:6px 12px 6px 0;color:#64748b;white-space:nowrap;vertical-align:top">${escapeHtml(label)}</td>
+             .map((row) => {
+               const label = String(row[0] ?? "");
+               const value = row[1] == null ? "" : String(row[1]);
+               return `<tr><td style="padding:6px 12px 6px 0;color:#64748b;white-space:nowrap;vertical-align:top">${escapeHtml(label)}</td>
                   <td style="padding:6px 0;color:#0f172a;font-weight:600">${escapeHtml(value)}</td></tr>`;
-                 },
-             )
-             .join('')}
+             })
+             .join("")}
          </table>
          <p style="font-size:12px;color:#64748b">Sign in and change the password from your profile as soon as you can.</p>`,
       );
       return {
         subject,
-        text: textParts.join('\n'),
+        text: textParts.join("\n"),
         html: layout(
-          { ...ctx, actionUrl: signIn, actionLabel: 'Sign in to Campus Resolve' },
-          htmlParts.join(''),
+          {
+            ...ctx,
+            actionUrl: signIn,
+            actionLabel: "Sign in to Campus Resolve",
+          },
+          htmlParts.join(""),
         ),
       };
     }
 
-    case 'REGISTRATION_CONFIRMED':
+    case "REGISTRATION_CONFIRMED":
       textParts.push(
         `Hello ${ctx.recipientName},`,
-        '',
-        'Your Campus Resolve account is ready. You can now report academic and administrative issues online.',
-        '',
-        'No report should disappear into an office, remain unaccounted for, or be marked resolved without a recorded action.',
+        "",
+        "Your Campus Resolve account is ready. You can now report academic and administrative issues online.",
+        "",
+        "No report should disappear into an office, remain unaccounted for, or be marked resolved without a recorded action.",
       );
       htmlParts.push(
         `<p>Hello ${escapeHtml(ctx.recipientName)},</p>
@@ -320,35 +361,35 @@ export function renderEmail(type: NotificationType, ctx: TemplateContext): Rende
       );
       break;
 
-    case 'ACCOUNT_SUSPENDED':
+    case "ACCOUNT_SUSPENDED":
       textParts.push(
         `Hello ${ctx.recipientName},`,
-        '',
-        'Your Campus Resolve account has been suspended.',
-        ctx.note ? `Reason: ${ctx.note}` : '',
-        '',
-        'Contact the platform administrator if you believe this is a mistake.',
+        "",
+        "Your Campus Resolve account has been suspended.",
+        ctx.note ? `Reason: ${ctx.note}` : "",
+        "",
+        "Contact the platform administrator if you believe this is a mistake.",
       );
       htmlParts.push(
         `<p>Hello ${escapeHtml(ctx.recipientName)},</p>
          <p>Your Campus Resolve account has been suspended.</p>
-         ${ctx.note ? `<p>Reason: ${escapeHtml(ctx.note)}</p>` : ''}
+         ${ctx.note ? `<p>Reason: ${escapeHtml(ctx.note)}</p>` : ""}
          <p>Contact the platform administrator if you believe this is a mistake.</p>`,
       );
       break;
 
-    case 'STAFF_REMINDER_DUE': {
+    case "STAFF_REMINDER_DUE": {
       textParts.push(
         `Hello ${ctx.recipientName},`,
-        '',
-        'A student report assigned to you has not received a meaningful update.',
-        '',
+        "",
+        "A student report assigned to you has not received a meaningful update.",
+        "",
         ticketSummaryText(ctx),
-        '',
-        'Please review the report and acknowledge it, begin the investigation, or record the appropriate next action.',
+        "",
+        "Please review the report and acknowledge it, begin the investigation, or record the appropriate next action.",
         buttonText(ctx),
-        '',
-        'This is an automated reminder from Campus Resolve.',
+        "",
+        "This is an automated reminder from Campus Resolve.",
       );
       htmlParts.push(
         `<p>Hello ${escapeHtml(ctx.recipientName)},</p>
@@ -359,40 +400,40 @@ export function renderEmail(type: NotificationType, ctx: TemplateContext): Rende
       break;
     }
 
-    case 'STAFF_TICKET_ASSIGNED':
-    case 'STAFF_TICKET_REASSIGNED':
-    case 'STAFF_TICKET_QUEUED':
+    case "STAFF_TICKET_ASSIGNED":
+    case "STAFF_TICKET_REASSIGNED":
+    case "STAFF_TICKET_QUEUED":
       textParts.push(
         `Hello ${ctx.recipientName},`,
-        '',
-        type === 'STAFF_TICKET_REASSIGNED'
-          ? 'A ticket has been reassigned to you.'
-          : type === 'STAFF_TICKET_QUEUED'
-            ? 'A ticket has been routed to your department queue.'
-            : 'A ticket has been assigned to you.',
-        '',
+        "",
+        type === "STAFF_TICKET_REASSIGNED"
+          ? "A ticket has been reassigned to you."
+          : type === "STAFF_TICKET_QUEUED"
+            ? "A ticket has been routed to your department queue."
+            : "A ticket has been assigned to you.",
+        "",
         ticketSummaryText(ctx),
         buttonText(ctx),
       );
       htmlParts.push(
         `<p>Hello ${escapeHtml(ctx.recipientName)},</p>
          <p>${
-           type === 'STAFF_TICKET_REASSIGNED'
-             ? 'A ticket has been reassigned to you.'
-             : type === 'STAFF_TICKET_QUEUED'
-               ? 'A ticket has been routed to your department queue.'
-               : 'A ticket has been assigned to you.'
+           type === "STAFF_TICKET_REASSIGNED"
+             ? "A ticket has been reassigned to you."
+             : type === "STAFF_TICKET_QUEUED"
+               ? "A ticket has been routed to your department queue."
+               : "A ticket has been assigned to you."
          }</p>
          ${ticketSummaryHtml(ctx)}`,
       );
       break;
 
-    case 'STAFF_TICKET_REPLIED':
+    case "STAFF_TICKET_REPLIED":
       textParts.push(
         `Hello ${ctx.recipientName},`,
-        '',
-        'The student has replied on a ticket assigned to you.',
-        '',
+        "",
+        "The student has replied on a ticket assigned to you.",
+        "",
         ticketSummaryText(ctx),
         buttonText(ctx),
       );
@@ -403,43 +444,171 @@ export function renderEmail(type: NotificationType, ctx: TemplateContext): Rende
       );
       break;
 
-    case 'STAFF_TICKET_ESCALATED':
-    case 'STAFF_SLA_BREACHED':
-    case 'STAFF_SLA_WARNING':
+    case "STAFF_TICKET_ESCALATED":
+    case "STAFF_SLA_BREACHED":
+    case "STAFF_SLA_WARNING":
       textParts.push(
         `Hello ${ctx.recipientName},`,
-        '',
-        type === 'STAFF_SLA_WARNING'
-          ? 'A ticket is approaching its service target.'
-          : 'A ticket assigned to your department has been escalated.',
-        '',
+        "",
+        type === "STAFF_SLA_WARNING"
+          ? "A ticket is approaching its service target."
+          : "A ticket assigned to your department has been escalated.",
+        "",
         ticketSummaryText(ctx),
-        ctx.escalationLevel ? `- Escalation level: ${ctx.escalationLevel}` : '',
+        ctx.escalationLevel ? `- Escalation level: ${ctx.escalationLevel}` : "",
         buttonText(ctx),
       );
       htmlParts.push(
         `<p>Hello ${escapeHtml(ctx.recipientName)},</p>
          <p>${
-           type === 'STAFF_SLA_WARNING'
-             ? 'A ticket is approaching its service target.'
-             : 'A ticket assigned to your department has been escalated.'
+           type === "STAFF_SLA_WARNING"
+             ? "A ticket is approaching its service target."
+             : "A ticket assigned to your department has been escalated."
          }</p>
          ${ticketSummaryHtml(ctx)}`,
       );
       break;
 
-    case 'SYSTEM_ADMIN_ALERT':
+    case "SYSTEM_ADMIN_ALERT":
       textParts.push(
         `Hello ${ctx.recipientName},`,
-        '',
-        ctx.detail ?? 'System notification',
-        ctx.ticket ? `\n${ticketSummaryText(ctx)}` : '',
+        "",
+        ctx.detail ?? "System notification",
+        ctx.ticket ? `\n${ticketSummaryText(ctx)}` : "",
         buttonText(ctx),
       );
       htmlParts.push(
         `<p>Hello ${escapeHtml(ctx.recipientName)},</p>
-         <p>${escapeHtml(ctx.detail ?? 'System notification')}</p>
-         ${ctx.ticket ? ticketSummaryHtml(ctx) : ''}`,
+         <p>${escapeHtml(ctx.detail ?? "System notification")}</p>
+         ${ctx.ticket ? ticketSummaryHtml(ctx) : ""}`,
+      );
+      break;
+
+    case "GOOGLE_WELCOME":
+      textParts.push(
+        `Hello ${ctx.recipientName},`,
+        "",
+        "Your Campus Resolve account was created with Google.",
+        "",
+        'Google has already verified your email address, so the account is ready to use. There is no password to manage: choose "Continue with Google" with this address each time you sign in.',
+        "",
+        "You can add your student ID and contact details from your profile.",
+        buttonText(ctx),
+      );
+      htmlParts.push(
+        `<p>Hello ${escapeHtml(ctx.recipientName)},</p>
+         <p>Your Campus Resolve account was created with Google.</p>
+         <p>Google has already verified your email address, so the account is ready to use. There is no password to manage: choose <strong>Continue with Google</strong> with this address each time you sign in.</p>
+         <p>You can add your student ID and contact details from your profile.</p>`,
+      );
+      break;
+
+    case "PASSWORD_CHANGED":
+      textParts.push(
+        `Hello ${ctx.recipientName},`,
+        "",
+        "The password for your Campus Resolve account was changed.",
+        "",
+        "If you made this change, no action is needed.",
+        "If you did not, reset your password immediately and contact the platform administrator.",
+        buttonText(ctx),
+      );
+      htmlParts.push(
+        `<p>Hello ${escapeHtml(ctx.recipientName)},</p>
+         <p>The password for your Campus Resolve account was changed.</p>
+         <p>If you made this change, no action is needed. If you did not, reset your password immediately and contact the platform administrator.</p>`,
+      );
+      break;
+
+    case "ACCOUNT_LOCKED":
+      textParts.push(
+        `Hello ${ctx.recipientName},`,
+        "",
+        "Too many failed sign-in attempts were made on your Campus Resolve account, so it has been locked for 15 minutes.",
+        "",
+        "If this was you, wait for the lock to expire and try again.",
+        "If it was not, reset your password as soon as the account is available.",
+        ctx.note ?? "",
+        buttonText(ctx),
+      );
+      htmlParts.push(
+        `<p>Hello ${escapeHtml(ctx.recipientName)},</p>
+         <p>Too many failed sign-in attempts were made on your Campus Resolve account, so it has been locked for 15 minutes.</p>
+         <p>If this was you, wait for the lock to expire and try again. If it was not, reset your password as soon as the account is available.</p>
+         ${ctx.note ? `<p>${escapeHtml(ctx.note)}</p>` : ""}`,
+      );
+      break;
+
+    case "ACCOUNT_REACTIVATED":
+      textParts.push(
+        `Hello ${ctx.recipientName},`,
+        "",
+        "Your Campus Resolve account has been restored and you can sign in again.",
+        ctx.note ? `Note: ${ctx.note}` : "",
+        "",
+        "Reports and history attached to the account are unchanged.",
+        buttonText(ctx),
+      );
+      htmlParts.push(
+        `<p>Hello ${escapeHtml(ctx.recipientName)},</p>
+         <p>Your Campus Resolve account has been restored and you can sign in again.</p>
+         ${ctx.note ? `<p>${escapeHtml(ctx.note)}</p>` : ""}
+         <p>Reports and history attached to the account are unchanged.</p>`,
+      );
+      break;
+
+    case "ACCOUNT_DEACTIVATED":
+      textParts.push(
+        `Hello ${ctx.recipientName},`,
+        "",
+        "Your Campus Resolve account has been deactivated. You can no longer sign in or follow your reports.",
+        ctx.note ? `Reason: ${ctx.note}` : "",
+        "",
+        "Contact the platform administrator if you believe this is a mistake.",
+      );
+      htmlParts.push(
+        `<p>Hello ${escapeHtml(ctx.recipientName)},</p>
+         <p>Your Campus Resolve account has been deactivated. You can no longer sign in or follow your reports.</p>
+         ${ctx.note ? `<p>Reason: ${escapeHtml(ctx.note)}</p>` : ""}
+         <p>Contact the platform administrator if you believe this is a mistake.</p>`,
+      );
+      break;
+
+    case "ROLE_CHANGED":
+      textParts.push(
+        `Hello ${ctx.recipientName},`,
+        "",
+        "An administrator updated your Campus Resolve access.",
+        ctx.roleLabel ? `Your role is now: ${ctx.roleLabel}` : "",
+        ctx.detail ?? "",
+        "",
+        "The change applies the next time you open the app. If you did not expect it, contact the platform administrator.",
+        buttonText(ctx),
+      );
+      htmlParts.push(
+        `<p>Hello ${escapeHtml(ctx.recipientName)},</p>
+         <p>An administrator updated your Campus Resolve access.</p>
+         ${ctx.roleLabel ? `<p>Your role is now: <strong>${escapeHtml(ctx.roleLabel)}</strong></p>` : ""}
+         ${ctx.detail ? `<p>${escapeHtml(ctx.detail)}</p>` : ""}
+         <p>The change applies the next time you open the app. If you did not expect it, contact the platform administrator.</p>`,
+      );
+      break;
+
+    case "FEEDBACK_RECEIVED":
+      textParts.push(
+        `Hello ${ctx.recipientName},`,
+        "",
+        "A student submitted feedback for a resolved report assigned to you.",
+        "",
+        ticketSummaryText(ctx),
+        ctx.detail ? `- Feedback: ${ctx.detail}` : "",
+        buttonText(ctx),
+      );
+      htmlParts.push(
+        `<p>Hello ${escapeHtml(ctx.recipientName)},</p>
+         <p>A student submitted feedback for a resolved report assigned to you.</p>
+         ${ticketSummaryHtml(ctx)}
+         ${ctx.detail ? `<p>Feedback: ${escapeHtml(ctx.detail)}</p>` : ""}`,
       );
       break;
 
@@ -447,48 +616,58 @@ export function renderEmail(type: NotificationType, ctx: TemplateContext): Rende
       const greeting = `Hello ${ctx.recipientName},`;
       const intro: Record<string, string> = {
         TICKET_SUBMITTED:
-          'We have received your report. A reference number has been issued and the relevant department has been notified.',
+          "We have received your report. A reference number has been issued and the relevant department has been notified.",
         TICKET_ACKNOWLEDGED:
-          'A department officer has acknowledged your report and will begin working on it.',
-        TICKET_ASSIGNED: 'Your report has been assigned to a responsible officer.',
+          "A department officer has acknowledged your report and will begin working on it.",
+        TICKET_ASSIGNED:
+          "Your report has been assigned to a responsible officer.",
         TICKET_REASSIGNED:
-          'Your report has been reassigned to another officer. The full history is preserved.',
-        TICKET_STATUS_CHANGED: 'The status of your report has changed.',
-        TICKET_INFO_REQUESTED: 'The officer handling your report needs more information from you.',
-        TICKET_REPLY: 'There is a new reply on your report.',
-        TICKET_ESCALATED: 'Your report has been escalated to a higher authority.',
+          "Your report has been reassigned to another officer. The full history is preserved.",
+        TICKET_STATUS_CHANGED: "The status of your report has changed.",
+        TICKET_INFO_REQUESTED:
+          "The officer handling your report needs more information from you.",
+        TICKET_REPLY: "There is a new reply on your report.",
+        TICKET_ESCALATED:
+          "Your report has been escalated to a higher authority.",
         TICKET_RESOLVED:
-          'Your report has been marked as resolved. Please confirm if the issue is genuinely resolved.',
-        TICKET_REOPENED: 'Your report has been reopened and assigned a new action deadline.',
-        TICKET_CLOSED: 'Your report has been closed.',
-        TICKET_WITHDRAWN: 'Your report has been withdrawn.',
-        FEEDBACK_REQUESTED: 'Please rate the support you received so we can improve the service.',
+          "Your report has been marked as resolved. Please confirm if the issue is genuinely resolved.",
+        TICKET_REOPENED:
+          "Your report has been reopened and assigned a new action deadline.",
+        TICKET_CLOSED: "Your report has been closed.",
+        TICKET_WITHDRAWN: "Your report has been withdrawn.",
+        FEEDBACK_REQUESTED:
+          "Please rate the support you received so we can improve the service.",
       };
       const conclusion: Record<string, string> = {
         TICKET_RESOLVED:
-          'If the issue is still unresolved you can reopen the report or escalate it using the controls on the ticket page.',
+          "If the issue is still unresolved you can reopen the report or escalate it using the controls on the ticket page.",
         TICKET_INFO_REQUESTED:
-          'Please respond on the ticket page so the investigation can continue.',
+          "Please respond on the ticket page so the investigation can continue.",
         FEEDBACK_REQUESTED:
-          'Your feedback is anonymous to the department and helps improve the service.',
+          "Your feedback is anonymous to the department and helps improve the service.",
       };
 
-      textParts.push(greeting, '', intro[type] ?? 'There is an update on your report.', '');
-      if (ctx.ticket) textParts.push(ticketSummaryText(ctx), '');
+      textParts.push(
+        greeting,
+        "",
+        intro[type] ?? "There is an update on your report.",
+        "",
+      );
+      if (ctx.ticket) textParts.push(ticketSummaryText(ctx), "");
       if (ctx.messageBody) {
-        textParts.push('Message:', truncate(ctx.messageBody), '');
+        textParts.push("Message:", truncate(ctx.messageBody), "");
       }
-      if (ctx.note) textParts.push(`Note: ${ctx.note}`, '');
-      if (conclusion[type]) textParts.push(conclusion[type], '');
+      if (ctx.note) textParts.push(`Note: ${ctx.note}`, "");
+      if (conclusion[type]) textParts.push(conclusion[type], "");
       textParts.push(buttonText(ctx));
 
       htmlParts.push(
         `<p>${escapeHtml(greeting)}</p>
-         <p>${escapeHtml(intro[type] ?? 'There is an update on your report.')}</p>
-         ${ctx.ticket ? ticketSummaryHtml(ctx) : ''}
-         ${ctx.messageBody ? `<blockquote style="margin:16px 0;padding:12px 16px;background:#f8fafc;border-left:3px solid #cbd5e1;color:#334155">${escapeHtml(truncate(ctx.messageBody))}</blockquote>` : ''}
-         ${ctx.note ? `<p>${escapeHtml(ctx.note)}</p>` : ''}
-         ${conclusion[type] ? `<p>${escapeHtml(conclusion[type])}</p>` : ''}`,
+         <p>${escapeHtml(intro[type] ?? "There is an update on your report.")}</p>
+         ${ctx.ticket ? ticketSummaryHtml(ctx) : ""}
+         ${ctx.messageBody ? `<blockquote style="margin:16px 0;padding:12px 16px;background:#f8fafc;border-left:3px solid #cbd5e1;color:#334155">${escapeHtml(truncate(ctx.messageBody))}</blockquote>` : ""}
+         ${ctx.note ? `<p>${escapeHtml(ctx.note)}</p>` : ""}
+         ${conclusion[type] ? `<p>${escapeHtml(conclusion[type])}</p>` : ""}`,
       );
       break;
     }
@@ -496,7 +675,7 @@ export function renderEmail(type: NotificationType, ctx: TemplateContext): Rende
 
   return {
     subject,
-    text: textParts.filter((part) => part !== undefined).join('\n'),
-    html: layout(ctx, htmlParts.join('\n')),
+    text: textParts.filter((part) => part !== undefined).join("\n"),
+    html: layout(ctx, htmlParts.join("\n")),
   };
 }

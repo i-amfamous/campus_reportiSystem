@@ -1,10 +1,10 @@
-import { randomInt } from 'node:crypto';
-import type { User } from '@prisma/client';
-import { normalizeEmail } from '@campus-resolve/shared';
-import type { UpdateProfileInput } from '@campus-resolve/shared';
-import { prisma } from '../../lib/prisma';
-import { clock } from '../../config/clock';
-import { getConfig } from '../../config/env';
+import { randomInt } from "node:crypto";
+import type { User } from "@prisma/client";
+import { normalizeEmail } from "@campus-resolve/shared";
+import type { UpdateProfileInput } from "@campus-resolve/shared";
+import { prisma } from "../../lib/prisma";
+import { clock } from "../../config/clock";
+import { getConfig } from "../../config/env";
 import {
   accountLocked,
   accountSuspended,
@@ -14,12 +14,19 @@ import {
   forbidden,
   notFound,
   unauthenticated,
-} from '../../lib/errors';
-import { generateToken, hashPassword, hashToken, safeCompare, verifyPassword } from '../../lib/crypto';
-import { queueNotification } from '../notifications/notification.service';
-import { createSession, revokeSession } from './session.service';
-import type { AuthContext } from './auth.types';
-import { verifyGoogleCredential } from './google-identity';
+} from "../../lib/errors";
+import {
+  generateToken,
+  hashPassword,
+  hashToken,
+  safeCompare,
+  verifyPassword,
+} from "../../lib/crypto";
+import { isUniqueViolation } from "../../jobs/queue";
+import { queueNotification } from "../notifications/notification.service";
+import { createSession, revokeSession } from "./session.service";
+import type { AuthContext } from "./auth.types";
+import { verifyGoogleCredential } from "./google-identity";
 
 const VERIFICATION_TTL_MS = 10 * 60_000;
 const RESET_TTL_MS = 60 * 60_000;
@@ -28,7 +35,7 @@ const LOCK_DURATION_MS = 15 * 60_000;
 
 /** Generates a 6-digit numeric one-time code sent to the user's email. */
 function generateOtp(): string {
-  let otp = '';
+  let otp = "";
   for (let i = 0; i < 6; i += 1) {
     otp += String(randomInt(0, 10));
   }
@@ -62,14 +69,16 @@ export async function registerStudent(
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
-    throw conflict('An account already exists for this email address.');
+    throw conflict("An account already exists for this email address.");
   }
 
   const studentId = input.studentId?.trim();
   if (studentId) {
-    const existingStudent = await prisma.user.findUnique({ where: { studentId } });
+    const existingStudent = await prisma.user.findUnique({
+      where: { studentId },
+    });
     if (existingStudent) {
-      throw conflict('This student ID is already registered.');
+      throw conflict("This student ID is already registered.");
     }
   }
 
@@ -84,13 +93,15 @@ export async function registerStudent(
         email,
         studentId,
         passwordHash,
-        accountStatus: 'PENDING_VERIFICATION',
+        accountStatus: "PENDING_VERIFICATION",
       },
     });
 
-    const role = await tx.role.findUnique({ where: { name: 'STUDENT' } });
+    const role = await tx.role.findUnique({ where: { name: "STUDENT" } });
     if (role) {
-      await tx.userRole.create({ data: { userId: created.id, roleId: role.id } });
+      await tx.userRole.create({
+        data: { userId: created.id, roleId: role.id },
+      });
     }
 
     await tx.emailVerificationToken.create({
@@ -104,9 +115,9 @@ export async function registerStudent(
     await queueNotification(
       {
         recipientId: created.id,
-        type: 'EMAIL_VERIFICATION',
+        type: "EMAIL_VERIFICATION",
         idempotencyKey: `email-verification:${created.id}`,
-        payload: { otp, detail: 'Please verify your email address.' },
+        payload: { otp, detail: "Please verify your email address." },
       },
       tx,
     );
@@ -126,14 +137,16 @@ export async function verifyOtp(
   const normalized = normalizeEmail(email);
   const user = await prisma.user.findUnique({ where: { email: normalized } });
 
-  const genericFailure = badRequest('The verification code is incorrect or has expired.');
+  const genericFailure = badRequest(
+    "The verification code is incorrect or has expired.",
+  );
 
   if (!user) throw genericFailure;
   if (user.emailVerifiedAt) throw genericFailure;
 
   const record = await prisma.emailVerificationToken.findFirst({
     where: { userId: user.id },
-    orderBy: { createdAt: 'desc' },
+    orderBy: { createdAt: "desc" },
   });
 
   if (!record || record.usedAt || record.expiresAt.getTime() <= clock.nowMs()) {
@@ -153,12 +166,12 @@ export async function verifyOtp(
     });
     const u = await tx.user.update({
       where: { id: user.id },
-      data: { emailVerifiedAt: now, accountStatus: 'ACTIVE' },
+      data: { emailVerifiedAt: now, accountStatus: "ACTIVE" },
     });
     await queueNotification(
       {
         recipientId: u.id,
-        type: 'REGISTRATION_CONFIRMED',
+        type: "REGISTRATION_CONFIRMED",
         idempotencyKey: `registration-confirmed:${u.id}`,
         payload: {},
       },
@@ -189,7 +202,7 @@ export async function resendVerification(email: string): Promise<void> {
     await queueNotification(
       {
         recipientId: user.id,
-        type: 'EMAIL_VERIFICATION',
+        type: "EMAIL_VERIFICATION",
         idempotencyKey: `email-verification-resend:${user.id}:${otp.slice(0, 4)}`,
         payload: { otp },
       },
@@ -215,44 +228,67 @@ export async function login(
   const normalized = normalizeEmail(email);
   const user = await prisma.user.findUnique({ where: { email: normalized } });
 
-  const genericFailure = badRequest('The email address or password is incorrect.');
+  const genericFailure = badRequest(
+    "The email address or password is incorrect.",
+  );
 
   if (!user) {
     // Perform a dummy verification to keep the timing of unknown and known
     // accounts roughly comparable.
-    await verifyPassword(password, 'scrypt$16384$8$1$00$00');
+    await verifyPassword(password, "scrypt$16384$8$1$00$00");
     throw genericFailure;
   }
 
   if (user.lockedUntil && user.lockedUntil.getTime() > clock.nowMs()) {
     throw accountLocked(
-      'This account is temporarily locked after too many failed attempts. Try again later.',
+      "This account is temporarily locked after too many failed attempts. Try again later.",
     );
   }
 
-  if (user.accountStatus === 'SUSPENDED') throw accountSuspended();
-  if (user.accountStatus === 'DEACTIVATED') {
-    throw forbidden('This account has been deactivated.');
+  if (user.accountStatus === "SUSPENDED") throw accountSuspended();
+  if (user.accountStatus === "DEACTIVATED") {
+    throw forbidden("This account has been deactivated.");
   }
 
   const passwordValid = await verifyPassword(password, user.passwordHash);
   if (!passwordValid) {
     const failed = user.failedLoginCount + 1;
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        failedLoginCount: failed,
-        lockedUntil:
-          failed >= MAX_FAILED_LOGINS ? new Date(clock.nowMs() + LOCK_DURATION_MS) : null,
-      },
+    const locksNow = failed >= MAX_FAILED_LOGINS;
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          failedLoginCount: failed,
+          lockedUntil: locksNow
+            ? new Date(clock.nowMs() + LOCK_DURATION_MS)
+            : null,
+        },
+      });
+      if (locksNow) {
+        await queueNotification(
+          {
+            recipientId: user.id,
+            type: "ACCOUNT_LOCKED",
+            idempotencyKey: `account-locked:${user.id}:${clock.nowMs()}`,
+            payload: {
+              note: "The account is locked for 15 minutes after too many failed sign-in attempts.",
+            },
+          },
+          tx,
+        );
+      }
     });
     throw genericFailure;
   }
 
-  if (!user.emailVerifiedAt && user.accountStatus !== 'MUST_CHANGE_PASSWORD' && !(user as any).mustChangePassword) {
+  if (
+    !user.emailVerifiedAt &&
+    user.accountStatus !== "MUST_CHANGE_PASSWORD" &&
+    !(user as any).mustChangePassword
+  ) {
     await resendVerification(normalized);
     throw emailNotVerified(
-      'We sent a new verification code to your email address. Enter it to activate your account.',
+      "We sent a new verification code to your email address. Enter it to activate your account.",
     );
   }
 
@@ -271,30 +307,103 @@ export async function login(
     sessionToken: session.sessionToken,
     csrfToken: session.csrfToken,
     expiresAt: session.expiresAt,
-    mustChangePassword: user.accountStatus === 'MUST_CHANGE_PASSWORD' || (user as any).mustChangePassword || false,
+    mustChangePassword:
+      user.accountStatus === "MUST_CHANGE_PASSWORD" ||
+      (user as any).mustChangePassword ||
+      false,
   } as any;
 }
 
-/** Sign in an existing active account after independently verifying Google's ID token. */
-export async function loginWithGoogle(credential: string, meta: RequestMeta = {}): Promise<LoginResult> {
+/**
+ * Creates a student account for a Google identity that has no account yet.
+ *
+ * Google has already verified the address, so the account starts active and a
+ * welcome message explains that there is no password to manage. Only the
+ * STUDENT role is granted: staff access still requires an administrator.
+ */
+async function createGoogleAccount(
+  identity: { email: string; name: string },
+  email: string,
+): Promise<User> {
+  const fullName =
+    identity.name.trim().slice(0, 120) || email.split("@")[0] || "Student";
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          fullName,
+          email,
+          emailVerifiedAt: clock.now(),
+          accountStatus: "ACTIVE",
+        },
+      });
+      const role = await tx.role.findUnique({ where: { name: "STUDENT" } });
+      if (role) {
+        await tx.userRole.create({
+          data: { userId: created.id, roleId: role.id },
+        });
+      }
+      await queueNotification(
+        {
+          recipientId: created.id,
+          type: "GOOGLE_WELCOME",
+          idempotencyKey: `google-welcome:${created.id}`,
+          payload: { detail: "Your account was created with Google." },
+        },
+        tx,
+      );
+      return created;
+    });
+  } catch (error) {
+    // Two simultaneous sign-ins for the same new address must not fail: the
+    // loser of the race simply signs into the account the winner created.
+    if (isUniqueViolation(error)) {
+      const raced = await prisma.user.findUnique({ where: { email } });
+      if (raced) return raced;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Signs in with Google, creating a student account on first use.
+ *
+ * Google sign-in never grants a staff role: a new account starts as a student
+ * and only an administrator can change that.
+ */
+export async function loginWithGoogle(
+  credential: string,
+  meta: RequestMeta = {},
+): Promise<LoginResult> {
   const identity = await verifyGoogleCredential(credential);
   const normalized = normalizeEmail(identity.email);
-  const user = await prisma.user.findUnique({ where: { email: normalized } });
 
-  // Google sign-in never creates an account or grants roles. The email must
-  // already belong to a Campus Resolve account.
-  if (!user) throw unauthenticated('No Campus Resolve account was found for this Google account.');
-  if (user.accountStatus === 'SUSPENDED') throw accountSuspended();
-  if (user.accountStatus === 'DEACTIVATED') throw forbidden('This account has been deactivated.');
-  if (user.accountStatus === 'MUST_CHANGE_PASSWORD' || (user as any).mustChangePassword) {
-    throw forbidden('Change your temporary password before using Google sign-in.');
+  const existing = await prisma.user.findUnique({
+    where: { email: normalized },
+  });
+  const user = existing ?? (await createGoogleAccount(identity, normalized));
+
+  if (user.accountStatus === "SUSPENDED") throw accountSuspended();
+  if (user.accountStatus === "DEACTIVATED")
+    throw forbidden("This account has been deactivated.");
+  if (
+    user.accountStatus === "MUST_CHANGE_PASSWORD" ||
+    (user as any).mustChangePassword
+  ) {
+    throw forbidden(
+      "Change your temporary password before using Google sign-in.",
+    );
   }
 
   const updatedUser = await prisma.user.update({
     where: { id: user.id },
     data: {
       emailVerifiedAt: user.emailVerifiedAt ?? clock.now(),
-      accountStatus: user.accountStatus === 'PENDING_VERIFICATION' ? 'ACTIVE' : user.accountStatus,
+      accountStatus:
+        user.accountStatus === "PENDING_VERIFICATION"
+          ? "ACTIVE"
+          : user.accountStatus,
       failedLoginCount: 0,
       lockedUntil: null,
       lastLoginAt: clock.now(),
@@ -334,7 +443,7 @@ export async function requestPasswordReset(email: string): Promise<void> {
     await queueNotification(
       {
         recipientId: user.id,
-        type: 'PASSWORD_RESET',
+        type: "PASSWORD_RESET",
         idempotencyKey: `password-reset:${user.id}:${token.slice(0, 8)}`,
         payload: { token },
       },
@@ -344,30 +453,55 @@ export async function requestPasswordReset(email: string): Promise<void> {
 }
 
 /** Completes a password reset. All existing sessions are revoked. */
-export async function resetPassword(token: string, newPassword: string): Promise<void> {
+export async function resetPassword(
+  token: string,
+  newPassword: string,
+): Promise<void> {
   const config = getConfig();
   const tokenHash = hashToken(token, config.SESSION_SECRET);
-  const record = await prisma.passwordResetToken.findUnique({ where: { tokenHash } });
+  const record = await prisma.passwordResetToken.findUnique({
+    where: { tokenHash },
+  });
 
   if (!record || record.usedAt || record.expiresAt.getTime() <= clock.nowMs()) {
-    throw badRequest('This password reset link is invalid or has expired.');
+    throw badRequest("This password reset link is invalid or has expired.");
   }
 
   const passwordHash = await hashPassword(newPassword);
   await prisma.$transaction(async (tx) => {
-    await tx.passwordResetToken.update({ where: { id: record.id }, data: { usedAt: clock.now() } });
+    await tx.passwordResetToken.update({
+      where: { id: record.id },
+      data: { usedAt: clock.now() },
+    });
     await tx.user.update({
       where: { id: record.userId },
-      data: { passwordHash, failedLoginCount: 0, lockedUntil: null, mustChangePassword: false },
+      data: {
+        passwordHash,
+        failedLoginCount: 0,
+        lockedUntil: null,
+        mustChangePassword: false,
+      },
     });
     await tx.session.updateMany({
       where: { userId: record.userId, revokedAt: null },
       data: { revokedAt: clock.now() },
     });
+    await queueNotification(
+      {
+        recipientId: record.userId,
+        type: "PASSWORD_CHANGED",
+        idempotencyKey: `password-changed:${record.userId}:${clock.nowMs()}`,
+        payload: { passwordReset: true },
+      },
+      tx,
+    );
   });
 }
 
-export async function updateProfile(auth: AuthContext, input: UpdateProfileInput) {
+export async function updateProfile(
+  auth: AuthContext,
+  input: UpdateProfileInput,
+) {
   const data: {
     fullName?: string;
     studentId?: string | null;
@@ -383,7 +517,7 @@ export async function updateProfile(auth: AuthContext, input: UpdateProfileInput
   }
 
   if (Object.keys(data).length === 0) {
-    throw badRequest('No profile changes were provided.');
+    throw badRequest("No profile changes were provided.");
   }
 
   try {
@@ -401,8 +535,8 @@ export async function updateProfile(auth: AuthContext, input: UpdateProfileInput
     await prisma.auditLog.create({
       data: {
         actorId: auth.userId,
-        action: 'PROFILE_UPDATED',
-        entityType: 'User',
+        action: "PROFILE_UPDATED",
+        entityType: "User",
         entityId: auth.userId,
         metadata: { fields: Object.keys(data) },
       },
@@ -410,9 +544,11 @@ export async function updateProfile(auth: AuthContext, input: UpdateProfileInput
 
     return user;
   } catch (error) {
-    if (typeof error === 'object' && error !== null && 'code' in error) {
-      if ((error as { code?: string }).code === 'P2002') {
-        throw conflict('That student ID is already attached to another account.');
+    if (typeof error === "object" && error !== null && "code" in error) {
+      if ((error as { code?: string }).code === "P2002") {
+        throw conflict(
+          "That student ID is already attached to another account.",
+        );
       }
     }
     throw error;
@@ -423,20 +559,35 @@ export async function changePassword(
   userId: string,
   currentPassword: string,
   newPassword: string,
-): Promise<void> {  const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user) throw notFound('Account not found.');
+): Promise<void> {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) throw notFound("Account not found.");
   const valid = await verifyPassword(currentPassword, user.passwordHash);
-  if (!valid) throw badRequest('The current password is incorrect.');
+  if (!valid) throw badRequest("The current password is incorrect.");
   const passwordHash = await hashPassword(newPassword);
-  await prisma.user.update({
-    where: { id: userId },
-    data: {
-      passwordHash,
-      failedLoginCount: 0,
-      lockedUntil: null,
-      mustChangePassword: false,
-      accountStatus: user.accountStatus === 'MUST_CHANGE_PASSWORD' ? 'ACTIVE' : user.accountStatus,
-    },
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: userId },
+      data: {
+        passwordHash,
+        failedLoginCount: 0,
+        lockedUntil: null,
+        mustChangePassword: false,
+        accountStatus:
+          user.accountStatus === "MUST_CHANGE_PASSWORD"
+            ? "ACTIVE"
+            : user.accountStatus,
+      },
+    });
+    await queueNotification(
+      {
+        recipientId: userId,
+        type: "PASSWORD_CHANGED",
+        idempotencyKey: `password-changed:${userId}:${clock.nowMs()}`,
+        payload: {},
+      },
+      tx,
+    );
   });
 }
 
@@ -460,12 +611,15 @@ export async function acceptInvitation(
   });
 
   if (!record || record.usedAt || record.expiresAt.getTime() <= clock.nowMs()) {
-    throw badRequest('This invitation link is invalid or has expired.');
+    throw badRequest("This invitation link is invalid or has expired.");
   }
   if (!record.user.invitedById) {
-    throw badRequest('This link is not a staff invitation.');
+    throw badRequest("This link is not a staff invitation.");
   }
-  if (record.user.accountStatus === 'SUSPENDED' || record.user.accountStatus === 'DEACTIVATED') {
+  if (
+    record.user.accountStatus === "SUSPENDED" ||
+    record.user.accountStatus === "DEACTIVATED"
+  ) {
     throw accountSuspended();
   }
 
@@ -482,7 +636,7 @@ export async function acceptInvitation(
       data: {
         passwordHash,
         emailVerifiedAt: now,
-        accountStatus: 'ACTIVE',
+        accountStatus: "ACTIVE",
         failedLoginCount: 0,
         lockedUntil: null,
       },
@@ -495,7 +649,7 @@ export async function acceptInvitation(
     await queueNotification(
       {
         recipientId: updated.id,
-        type: 'REGISTRATION_CONFIRMED',
+        type: "REGISTRATION_CONFIRMED",
         idempotencyKey: `registration-confirmed:${updated.id}`,
         payload: {},
       },
@@ -530,7 +684,9 @@ export function toSessionUser(auth: AuthContext) {
   };
 }
 
-export function assertAuthenticated(auth: AuthContext | undefined): AuthContext {
+export function assertAuthenticated(
+  auth: AuthContext | undefined,
+): AuthContext {
   if (!auth) throw unauthenticated();
   return auth;
 }

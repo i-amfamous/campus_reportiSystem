@@ -1,20 +1,20 @@
-import type { Prisma } from '@prisma/client';
+import type { Prisma } from "@prisma/client";
 import {
   ASSIGNABLE_ROLES,
   ROLE_LABELS,
   academicPeriodLabel,
   type RoleName,
   type SemesterTerm,
-} from '@campus-resolve/shared';
-import { prisma } from '../../lib/prisma';
-import { clock } from '../../config/clock';
-import { getConfig } from '../../config/env';
-import { badRequest, conflict, forbidden, notFound } from '../../lib/errors';
-import { paginate, type PaginationOptions } from '../../lib/pagination';
-import { generateToken, hashPassword, hashToken } from '../../lib/crypto';
-import { queueNotification } from '../notifications/notification.service';
-import { normalizeEmail } from '@campus-resolve/shared';
-import type { AuthContext } from '../auth/auth.types';
+} from "@campus-resolve/shared";
+import { prisma } from "../../lib/prisma";
+import { clock } from "../../config/clock";
+import { getConfig } from "../../config/env";
+import { badRequest, conflict, forbidden, notFound } from "../../lib/errors";
+import { paginate, type PaginationOptions } from "../../lib/pagination";
+import { generateToken, hashPassword, hashToken } from "../../lib/crypto";
+import { queueNotification } from "../notifications/notification.service";
+import { normalizeEmail } from "@campus-resolve/shared";
+import type { AuthContext } from "../auth/auth.types";
 
 export interface RequestMeta {
   ipAddress?: string | undefined;
@@ -30,9 +30,13 @@ export function assertCanManageUser(
   auth: AuthContext,
   target: { roles: Array<{ role: { name: string } }> },
 ): void {
-  const isSuperAdmin = target.roles.some((entry) => entry.role.name === 'SUPER_ADMIN');
-  if (isSuperAdmin && !auth.roles.includes('SUPER_ADMIN')) {
-    throw forbidden('Only a super administrator can manage a super administrator.');
+  const isSuperAdmin = target.roles.some(
+    (entry) => entry.role.name === "SUPER_ADMIN",
+  );
+  if (isSuperAdmin && !auth.roles.includes("SUPER_ADMIN")) {
+    throw forbidden(
+      "Only a super administrator can manage a super administrator.",
+    );
   }
 }
 
@@ -68,21 +72,27 @@ export interface ListUsersOptions extends PaginationOptions {
 
 export async function listUsers(auth: AuthContext, options: ListUsersOptions) {
   const where: Prisma.UserWhereInput = {
-    ...(options.role ? { roles: { some: { role: { name: options.role } } } } : {}),
+    ...(options.role
+      ? { roles: { some: { role: { name: options.role } } } }
+      : {}),
     ...(options.deleted
-      ? { accountStatus: 'DEACTIVATED' }
+      ? { accountStatus: "DEACTIVATED" }
       : options.accountStatus
         ? { accountStatus: options.accountStatus as never }
-        : { accountStatus: { not: 'DEACTIVATED' } }),
+        : { accountStatus: { not: "DEACTIVATED" } }),
     ...(options.departmentId
-      ? { memberships: { some: { departmentId: options.departmentId, isActive: true } } }
+      ? {
+          memberships: {
+            some: { departmentId: options.departmentId, isActive: true },
+          },
+        }
       : {}),
     ...(options.search
       ? {
           OR: [
-            { fullName: { contains: options.search, mode: 'insensitive' } },
-            { email: { contains: options.search, mode: 'insensitive' } },
-            { studentId: { contains: options.search, mode: 'insensitive' } },
+            { fullName: { contains: options.search, mode: "insensitive" } },
+            { email: { contains: options.search, mode: "insensitive" } },
+            { studentId: { contains: options.search, mode: "insensitive" } },
           ],
         }
       : {}),
@@ -91,12 +101,14 @@ export async function listUsers(auth: AuthContext, options: ListUsersOptions) {
   const [users, total] = await Promise.all([
     prisma.user.findMany({
       where,
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
       skip: options.page ? (options.page - 1) * (options.pageSize ?? 20) : 0,
       take: options.pageSize ?? 20,
       include: {
         roles: { include: { role: { select: { name: true } } } },
-        memberships: { include: { department: { select: { id: true, name: true } } } },
+        memberships: {
+          include: { department: { select: { id: true, name: true } } },
+        },
       },
     }),
     prisma.user.count({ where }),
@@ -144,7 +156,7 @@ export async function inviteUser(
     fullName: string;
     role: RoleName;
     departmentId?: string | null | undefined;
-    departmentRole?: 'OFFICER' | 'HEAD' | null | undefined;
+    departmentRole?: "OFFICER" | "HEAD" | null | undefined;
     password?: string | undefined;
   },
   meta: RequestMeta = {},
@@ -155,11 +167,14 @@ export async function inviteUser(
   const email = normalizeEmail(input.email);
 
   const existing = await prisma.user.findUnique({ where: { email } });
-  if (existing) throw conflict('A user with this email address already exists.');
+  if (existing)
+    throw conflict("A user with this email address already exists.");
 
   if (input.departmentId) {
-    const department = await prisma.department.findUnique({ where: { id: input.departmentId } });
-    if (!department) throw notFound('Department not found.');
+    const department = await prisma.department.findUnique({
+      where: { id: input.departmentId },
+    });
+    if (!department) throw notFound("Department not found.");
   }
 
   const role = await prisma.role.findUnique({ where: { name: input.role } });
@@ -176,7 +191,7 @@ export async function inviteUser(
         fullName: input.fullName.trim(),
         email,
         passwordHash: await hashPassword(temporaryPassword),
-        accountStatus: password ? 'ACTIVE' : 'PENDING_VERIFICATION',
+        accountStatus: password ? "ACTIVE" : "PENDING_VERIFICATION",
         emailVerifiedAt: password ? now : null,
         mustChangePassword: password ? true : false,
         invitedById: auth.userId,
@@ -186,7 +201,7 @@ export async function inviteUser(
               memberships: {
                 create: {
                   departmentId: input.departmentId,
-                  departmentRole: input.departmentRole ?? 'OFFICER',
+                  departmentRole: input.departmentRole ?? "OFFICER",
                 },
               },
             }
@@ -207,7 +222,7 @@ export async function inviteUser(
     await queueNotification(
       {
         recipientId: created.id,
-        type: password ? 'ACCOUNT_CREDENTIALS' : 'STAFF_INVITATION',
+        type: password ? "ACCOUNT_CREDENTIALS" : "STAFF_INVITATION",
         idempotencyKey: password
           ? `account-credentials:${created.id}`
           : `staff-invitation:${created.id}`,
@@ -228,8 +243,8 @@ export async function inviteUser(
 
   await writeAudit(
     auth,
-    password ? 'USER_CREATED' : 'USER_INVITED',
-    'User',
+    password ? "USER_CREATED" : "USER_INVITED",
+    "User",
     user.id,
     { email, role: input.role, departmentId: input.departmentId ?? null },
     meta,
@@ -240,7 +255,9 @@ export async function inviteUser(
     email: user.email,
     fullName: user.fullName,
     roles: [input.role],
-    activation: password ? ('PASSWORD_SET' as const) : ('INVITATION_SENT' as const),
+    activation: password
+      ? ("PASSWORD_SET" as const)
+      : ("INVITATION_SENT" as const),
   };
 }
 
@@ -249,20 +266,27 @@ export async function inviteUser(
  * department head may only manage roles inside their own department
  * (PRD §4.5, §5.2).
  */
-export function assertCanGrantRole(auth: AuthContext, targetRole: RoleName): void {
-  if (auth.permissions.has('user:role:assign')) {
-    if (targetRole === 'SUPER_ADMIN' && !auth.roles.includes('SUPER_ADMIN')) {
-      throw forbidden('Only a super administrator can grant the super-administrator role.');
+export function assertCanGrantRole(
+  auth: AuthContext,
+  targetRole: RoleName,
+): void {
+  if (auth.permissions.has("user:role:assign")) {
+    if (targetRole === "SUPER_ADMIN" && !auth.roles.includes("SUPER_ADMIN")) {
+      throw forbidden(
+        "Only a super administrator can grant the super-administrator role.",
+      );
     }
     return;
   }
-  if (auth.permissions.has('user:manage:department')) {
-    if (targetRole !== 'OFFICER' && targetRole !== 'DEPARTMENT_HEAD') {
-      throw forbidden('Department heads can only manage officer and department-head roles.');
+  if (auth.permissions.has("user:manage:department")) {
+    if (targetRole !== "OFFICER" && targetRole !== "DEPARTMENT_HEAD") {
+      throw forbidden(
+        "Department heads can only manage officer and department-head roles.",
+      );
     }
     return;
   }
-  throw forbidden('You are not authorised to assign roles.');
+  throw forbidden("You are not authorised to assign roles.");
 }
 
 export async function updateUserRole(
@@ -270,7 +294,7 @@ export async function updateUserRole(
   userId: string,
   role: RoleName,
   departmentId?: string | null | undefined,
-  departmentRole?: 'OFFICER' | 'HEAD' | null | undefined,
+  departmentRole?: "OFFICER" | "HEAD" | null | undefined,
   meta: RequestMeta = {},
 ) {
   assertCanGrantRole(auth, role);
@@ -279,18 +303,25 @@ export async function updateUserRole(
     where: { id: userId },
     include: { roles: { include: { role: true } } },
   });
-  if (!target) throw notFound('User not found.');
+  if (!target) throw notFound("User not found.");
   assertCanManageUser(auth, target);
 
-  if (auth.permissions.has('user:manage:department') && !auth.permissions.has('user:role:assign')) {
+  if (
+    auth.permissions.has("user:manage:department") &&
+    !auth.permissions.has("user:role:assign")
+  ) {
     const scope = auth.departments.some(
       (entry) => entry.departmentId === departmentId && entry.isActive,
     );
-    if (!scope) throw forbidden('You can only manage staff inside your own department.');
+    if (!scope)
+      throw forbidden("You can only manage staff inside your own department.");
   }
 
-  if (target.id === auth.userId && !target.roles.some((entry) => entry.role.name === role)) {
-    throw badRequest('You cannot change your own role.');
+  if (
+    target.id === auth.userId &&
+    !target.roles.some((entry) => entry.role.name === role)
+  ) {
+    throw badRequest("You cannot change your own role.");
   }
 
   const roleRecord = await prisma.role.findUnique({ where: { name: role } });
@@ -298,7 +329,7 @@ export async function updateUserRole(
 
   await prisma.$transaction(async (tx) => {
     // Staff roles are scoped by department; only the STUDENT role is global.
-    if (role === 'STUDENT') {
+    if (role === "STUDENT") {
       // A student must not retain department-scoped staff access.
       await tx.departmentMembership.updateMany({
         where: { userId, isActive: true },
@@ -307,7 +338,11 @@ export async function updateUserRole(
       await tx.userRole.deleteMany({
         where: {
           userId,
-          role: { name: { in: ['OFFICER', 'DEPARTMENT_HEAD', 'ADMIN', 'SUPER_ADMIN'] } },
+          role: {
+            name: {
+              in: ["OFFICER", "DEPARTMENT_HEAD", "ADMIN", "SUPER_ADMIN"],
+            },
+          },
         },
       });
       await tx.userRole.create({
@@ -330,7 +365,17 @@ export async function updateUserRole(
       await tx.userRole.deleteMany({
         where: {
           userId,
-          role: { name: { in: ['STUDENT', 'OFFICER', 'DEPARTMENT_HEAD', 'ADMIN', 'SUPER_ADMIN'] } },
+          role: {
+            name: {
+              in: [
+                "STUDENT",
+                "OFFICER",
+                "DEPARTMENT_HEAD",
+                "ADMIN",
+                "SUPER_ADMIN",
+              ],
+            },
+          },
         },
       });
       await tx.userRole.create({
@@ -339,17 +384,34 @@ export async function updateUserRole(
       if (departmentId) {
         await tx.departmentMembership.upsert({
           where: { departmentId_userId: { departmentId, userId } },
-          create: { departmentId, userId, departmentRole: departmentRole ?? 'OFFICER' },
-          update: { departmentRole: departmentRole ?? 'OFFICER', isActive: true },
+          create: {
+            departmentId,
+            userId,
+            departmentRole: departmentRole ?? "OFFICER",
+          },
+          update: {
+            departmentRole: departmentRole ?? "OFFICER",
+            isActive: true,
+          },
         });
       }
     }
+
+    await queueNotification(
+      {
+        recipientId: userId,
+        type: "ROLE_CHANGED",
+        idempotencyKey: `role-changed:${userId}:${clock.nowMs()}`,
+        payload: { roleLabel: ROLE_LABELS[role] },
+      },
+      tx,
+    );
   });
 
   await writeAudit(
     auth,
-    'USER_ROLE_UPDATED',
-    'User',
+    "USER_ROLE_UPDATED",
+    "User",
     userId,
     { role, departmentId: departmentId ?? null },
     meta,
@@ -364,14 +426,17 @@ export async function resetUserPassword(
   options: { temporaryPassword?: string | undefined } = {},
   meta: RequestMeta = {},
 ) {
-  if (!auth.permissions.has('user:manage')) {
-    throw forbidden('You are not authorised to reset passwords.');
+  if (!auth.permissions.has("user:manage")) {
+    throw forbidden("You are not authorised to reset passwords.");
   }
-  const target = await prisma.user.findUnique({ where: { id: userId }, include: { roles: { include: { role: true } } } });
-  if (!target) throw notFound('User not found.');
+  const target = await prisma.user.findUnique({
+    where: { id: userId },
+    include: { roles: { include: { role: true } } },
+  });
+  if (!target) throw notFound("User not found.");
   assertCanManageUser(auth, target);
   if (target.id === auth.userId)
-    throw badRequest('You cannot reset the password of your own account.');
+    throw badRequest("You cannot reset the password of your own account.");
 
   const tempPassword = options.temporaryPassword?.trim() || generateToken(12);
   const passwordHash = await hashPassword(tempPassword);
@@ -383,7 +448,10 @@ export async function resetUserPassword(
         passwordHash,
         failedLoginCount: 0,
         lockedUntil: null,
-        accountStatus: target.accountStatus === 'DEACTIVATED' ? target.accountStatus : 'ACTIVE',
+        accountStatus:
+          target.accountStatus === "DEACTIVATED"
+            ? target.accountStatus
+            : "ACTIVE",
         emailVerifiedAt: target.emailVerifiedAt ?? clock.now(),
         mustChangePassword: true,
       },
@@ -395,13 +463,13 @@ export async function resetUserPassword(
     await queueNotification(
       {
         recipientId: userId,
-        type: 'ACCOUNT_CREDENTIALS',
+        type: "ACCOUNT_CREDENTIALS",
         idempotencyKey: `account-credentials-reset:${userId}:${clock.nowMs()}`,
         payload: {
           email: target.email,
           password: tempPassword,
-          role: (target.roles?.[0]?.role?.name as string) ?? 'STAFF',
-          roleLabel: (target.roles?.[0]?.role?.name as string) ?? 'Staff',
+          role: (target.roles?.[0]?.role?.name as string) ?? "STAFF",
+          roleLabel: (target.roles?.[0]?.role?.name as string) ?? "Staff",
           passwordReset: true,
         },
       },
@@ -411,8 +479,8 @@ export async function resetUserPassword(
 
   await writeAudit(
     auth,
-    'USER_PASSWORD_RESET',
-    'User',
+    "USER_PASSWORD_RESET",
+    "User",
     userId,
     { forced: true },
     meta,
@@ -424,39 +492,61 @@ export async function resetUserPassword(
 export async function updateUserStatus(
   auth: AuthContext,
   userId: string,
-  accountStatus: 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED',
+  accountStatus: "ACTIVE" | "SUSPENDED" | "DEACTIVATED",
   reason?: string,
   meta: RequestMeta = {},
 ) {
-  if (!auth.permissions.has('user:manage')) {
-    throw forbidden('You are not authorised to change account status.');
+  if (!auth.permissions.has("user:manage")) {
+    throw forbidden("You are not authorised to change account status.");
   }
   const target = await prisma.user.findUnique({
     where: { id: userId },
     include: { roles: { include: { role: true } } },
   });
-  if (!target) throw notFound('User not found.');
+  if (!target) throw notFound("User not found.");
   assertCanManageUser(auth, target);
   if (target.id === auth.userId)
-    throw badRequest('You cannot change the status of your own account.');
+    throw badRequest("You cannot change the status of your own account.");
 
   await prisma.$transaction(async (tx) => {
     await tx.user.update({
       where: { id: userId },
       data: { accountStatus },
     });
-    if (accountStatus !== 'ACTIVE') {
+    if (accountStatus !== "ACTIVE") {
       await tx.session.updateMany({
         where: { userId, revokedAt: null },
         data: { revokedAt: clock.now() },
       });
     }
-    if (accountStatus === 'SUSPENDED') {
+    if (accountStatus === "SUSPENDED") {
       await queueNotification(
         {
           recipientId: userId,
-          type: 'ACCOUNT_SUSPENDED',
+          type: "ACCOUNT_SUSPENDED",
           idempotencyKey: `account-suspended:${userId}:${clock.nowMs()}`,
+          payload: { note: reason ?? undefined },
+        },
+        tx,
+      );
+    }
+    if (accountStatus === "DEACTIVATED") {
+      await queueNotification(
+        {
+          recipientId: userId,
+          type: "ACCOUNT_DEACTIVATED",
+          idempotencyKey: `account-deactivated:${userId}:${clock.nowMs()}`,
+          payload: { note: reason ?? undefined },
+        },
+        tx,
+      );
+    }
+    if (accountStatus === "ACTIVE" && target.accountStatus !== "ACTIVE") {
+      await queueNotification(
+        {
+          recipientId: userId,
+          type: "ACCOUNT_REACTIVATED",
+          idempotencyKey: `account-reactivated:${userId}:${clock.nowMs()}`,
           payload: { note: reason ?? undefined },
         },
         tx,
@@ -466,8 +556,8 @@ export async function updateUserStatus(
 
   await writeAudit(
     auth,
-    'USER_STATUS_UPDATED',
-    'User',
+    "USER_STATUS_UPDATED",
+    "User",
     userId,
     { accountStatus, reason: reason ?? null },
     meta,
@@ -500,8 +590,8 @@ export async function createDepartment(
   });
   await writeAudit(
     auth,
-    'DEPARTMENT_CREATED',
-    'Department',
+    "DEPARTMENT_CREATED",
+    "Department",
     department.id,
     { name: department.name },
     meta,
@@ -522,24 +612,32 @@ export async function updateDepartment(
   },
   meta: RequestMeta = {},
 ) {
-  const existing = await prisma.department.findUnique({ where: { id: departmentId } });
-  if (!existing) throw notFound('Department not found.');
+  const existing = await prisma.department.findUnique({
+    where: { id: departmentId },
+  });
+  if (!existing) throw notFound("Department not found.");
 
   const department = await prisma.department.update({
     where: { id: departmentId },
     data: {
       ...(input.name !== undefined ? { name: input.name.trim() } : {}),
-      ...(input.description !== undefined ? { description: input.description } : {}),
-      ...(input.contactEmail !== undefined ? { contactEmail: input.contactEmail } : {}),
+      ...(input.description !== undefined
+        ? { description: input.description }
+        : {}),
+      ...(input.contactEmail !== undefined
+        ? { contactEmail: input.contactEmail }
+        : {}),
       ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-      ...(input.isFallbackQueue !== undefined ? { isFallbackQueue: input.isFallbackQueue } : {}),
+      ...(input.isFallbackQueue !== undefined
+        ? { isFallbackQueue: input.isFallbackQueue }
+        : {}),
       ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
     },
   });
   await writeAudit(
     auth,
-    'DEPARTMENT_UPDATED',
-    'Department',
+    "DEPARTMENT_UPDATED",
+    "Department",
     departmentId,
     input as Prisma.InputJsonValue,
     meta,
@@ -553,7 +651,7 @@ export async function createCategory(
     name: string;
     description?: string | undefined;
     departmentId?: string | null | undefined;
-    defaultPriority?: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT' | undefined;
+    defaultPriority?: "LOW" | "NORMAL" | "HIGH" | "URGENT" | undefined;
     isActive?: boolean | undefined;
     isSensitive?: boolean | undefined;
     sortOrder?: number | undefined;
@@ -561,15 +659,17 @@ export async function createCategory(
   meta: RequestMeta = {},
 ) {
   if (input.departmentId) {
-    const department = await prisma.department.findUnique({ where: { id: input.departmentId } });
-    if (!department) throw notFound('Department not found.');
+    const department = await prisma.department.findUnique({
+      where: { id: input.departmentId },
+    });
+    if (!department) throw notFound("Department not found.");
   }
   const category = await prisma.category.create({
     data: {
       name: input.name.trim(),
       description: input.description ?? null,
       departmentId: input.departmentId ?? null,
-      defaultPriority: input.defaultPriority ?? 'NORMAL',
+      defaultPriority: input.defaultPriority ?? "NORMAL",
       isActive: input.isActive ?? true,
       isSensitive: input.isSensitive ?? false,
       sortOrder: input.sortOrder ?? 0,
@@ -577,8 +677,8 @@ export async function createCategory(
   });
   await writeAudit(
     auth,
-    'CATEGORY_CREATED',
-    'Category',
+    "CATEGORY_CREATED",
+    "Category",
     category.id,
     { name: category.name },
     meta,
@@ -593,32 +693,42 @@ export async function updateCategory(
     name?: string | undefined;
     description?: string | undefined;
     departmentId?: string | null | undefined;
-    defaultPriority?: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT' | undefined;
+    defaultPriority?: "LOW" | "NORMAL" | "HIGH" | "URGENT" | undefined;
     isActive?: boolean | undefined;
     isSensitive?: boolean | undefined;
     sortOrder?: number | undefined;
   },
   meta: RequestMeta = {},
 ) {
-  const existing = await prisma.category.findUnique({ where: { id: categoryId } });
-  if (!existing) throw notFound('Category not found.');
+  const existing = await prisma.category.findUnique({
+    where: { id: categoryId },
+  });
+  if (!existing) throw notFound("Category not found.");
 
   const category = await prisma.category.update({
     where: { id: categoryId },
     data: {
       ...(input.name !== undefined ? { name: input.name.trim() } : {}),
-      ...(input.description !== undefined ? { description: input.description } : {}),
-      ...(input.departmentId !== undefined ? { departmentId: input.departmentId } : {}),
-      ...(input.defaultPriority !== undefined ? { defaultPriority: input.defaultPriority } : {}),
+      ...(input.description !== undefined
+        ? { description: input.description }
+        : {}),
+      ...(input.departmentId !== undefined
+        ? { departmentId: input.departmentId }
+        : {}),
+      ...(input.defaultPriority !== undefined
+        ? { defaultPriority: input.defaultPriority }
+        : {}),
       ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-      ...(input.isSensitive !== undefined ? { isSensitive: input.isSensitive } : {}),
+      ...(input.isSensitive !== undefined
+        ? { isSensitive: input.isSensitive }
+        : {}),
       ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
     },
   });
   await writeAudit(
     auth,
-    'CATEGORY_UPDATED',
-    'Category',
+    "CATEGORY_UPDATED",
+    "Category",
     categoryId,
     input as Prisma.InputJsonValue,
     meta,
@@ -627,30 +737,40 @@ export async function updateCategory(
 }
 
 /** Turns a JSON metadata value into one readable sentence for the audit table. */
-function describeAuditValue(value: Prisma.JsonValue | null | undefined): string {
-  if (value === null || value === undefined) return 'None';
-  if (typeof value === 'string') return value;
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+function describeAuditValue(
+  value: Prisma.JsonValue | null | undefined,
+): string {
+  if (value === null || value === undefined) return "None";
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean")
+    return String(value);
   if (Array.isArray(value)) {
-    return value.map((entry) => describeAuditValue(entry)).join(', ');
+    return value.map((entry) => describeAuditValue(entry)).join(", ");
   }
   return Object.entries(value)
-    .map(([key, entry]) => `${humanizeAuditKey(key)}: ${describeAuditValue(entry)}`)
-    .join(' · ');
+    .map(
+      ([key, entry]) =>
+        `${humanizeAuditKey(key)}: ${describeAuditValue(entry)}`,
+    )
+    .join(" · ");
 }
 
 function humanizeAuditKey(key: string): string {
   const spaced = key
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/[_-]+/g, ' ')
-    .replace(/\bId\b/g, 'ID')
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .replace(/\bId\b/g, "ID")
     .trim();
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
 export async function listAuditLogs(
   auth: AuthContext,
-  options: PaginationOptions & { action?: string; entityType?: string; actorId?: string },
+  options: PaginationOptions & {
+    action?: string;
+    entityType?: string;
+    actorId?: string;
+  },
 ) {
   const where: Prisma.AuditLogWhereInput = {
     ...(options.action ? { action: options.action } : {}),
@@ -660,7 +780,7 @@ export async function listAuditLogs(
   const [items, total] = await Promise.all([
     prisma.auditLog.findMany({
       where,
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
       skip: options.page ? (options.page - 1) * (options.pageSize ?? 20) : 0,
       take: options.pageSize ?? 20,
       include: { actor: { select: { id: true, fullName: true, email: true } } },
@@ -675,7 +795,7 @@ export async function listAuditLogs(
 }
 
 const SETTING_DEFAULTS = {
-  institutionName: 'Campus Resolve',
+  institutionName: "Campus Resolve",
   institutionEmailDomains: getConfig().INSTITUTION_EMAIL_DOMAINS,
   reminderIntervalMinutes: 120,
   escalationAfterReminders: 3,
@@ -699,20 +819,29 @@ export async function updateSettings(
   input: Record<string, unknown>,
   meta: RequestMeta = {},
 ) {
-  const entries = Object.entries(input).filter(([, value]) => value !== undefined);
+  const entries = Object.entries(input).filter(
+    ([, value]) => value !== undefined,
+  );
   await prisma.$transaction(
     entries.map(([key, value]) =>
       prisma.systemSetting.upsert({
         where: { key },
-        create: { key, value: value as Prisma.InputJsonValue, updatedById: auth.userId },
-        update: { value: value as Prisma.InputJsonValue, updatedById: auth.userId },
+        create: {
+          key,
+          value: value as Prisma.InputJsonValue,
+          updatedById: auth.userId,
+        },
+        update: {
+          value: value as Prisma.InputJsonValue,
+          updatedById: auth.userId,
+        },
       }),
     ),
   );
   await writeAudit(
     auth,
-    'SETTINGS_UPDATED',
-    'SystemSetting',
+    "SETTINGS_UPDATED",
+    "SystemSetting",
     null,
     input as Prisma.InputJsonValue,
     meta,
@@ -723,8 +852,8 @@ export async function updateSettings(
 /** Operational export of authorised reports (PRD §14.3). */
 export async function exportReport(
   auth: AuthContext,
-  type: 'tickets' | 'analytics' | 'notifications' | 'audit',
-  format: 'csv' | 'json',
+  type: "tickets" | "analytics" | "notifications" | "audit",
+  format: "csv" | "json",
   options: {
     from?: Date | undefined;
     to?: Date | undefined;
@@ -732,26 +861,31 @@ export async function exportReport(
     academicPeriodId?: string | undefined;
   } = {},
 ) {
-  if (!auth.permissions.has('export:create')) {
-    throw forbidden('You are not authorised to export reports.');
+  if (!auth.permissions.has("export:create")) {
+    throw forbidden("You are not authorised to export reports.");
   }
 
   const period = options.academicPeriodId
-    ? await prisma.academicPeriod.findUnique({ where: { id: options.academicPeriodId } })
+    ? await prisma.academicPeriod.findUnique({
+        where: { id: options.academicPeriodId },
+      })
     : null;
-  if (options.academicPeriodId && !period) throw notFound('Academic period not found.');
+  if (options.academicPeriodId && !period)
+    throw notFound("Academic period not found.");
 
   const from =
-    options.from ?? period?.startsAt ?? new Date(clock.nowMs() - 30 * 86_400_000);
+    options.from ??
+    period?.startsAt ??
+    new Date(clock.nowMs() - 30 * 86_400_000);
   const to = options.to ?? period?.endsAt ?? clock.now();
   const periodLabel = period
     ? academicPeriodLabel({
         academicYear: period.academicYear,
         semester: period.semester as SemesterTerm,
       })
-    : '';
+    : "";
 
-  if (type === 'tickets') {
+  if (type === "tickets") {
     const tickets = await prisma.ticket.findMany({
       where: {
         createdAt: { gte: from, lte: to },
@@ -773,7 +907,7 @@ export async function exportReport(
         category: { select: { name: true } },
         student: { select: { studentId: true } },
       },
-      orderBy: { createdAt: 'asc' },
+      orderBy: { createdAt: "asc" },
     });
 
     const rows = tickets.map((ticket) => ({
@@ -784,16 +918,16 @@ export async function exportReport(
       period: periodLabel,
       category: ticket.category.name,
       department: ticket.department.name,
-      studentId: ticket.student.studentId ?? '',
+      studentId: ticket.student.studentId ?? "",
       createdAt: ticket.createdAt.toISOString(),
-      resolvedAt: ticket.resolvedAt?.toISOString() ?? '',
+      resolvedAt: ticket.resolvedAt?.toISOString() ?? "",
       reopened: ticket.reopenedCount,
       reminders: ticket.remindersSentInCycle,
     }));
-    return format === 'json' ? { rows } : { csv: toCsv(rows) };
+    return format === "json" ? { rows } : { csv: toCsv(rows) };
   }
 
-  if (type === 'notifications') {
+  if (type === "notifications") {
     const notifications = await prisma.notification.findMany({
       where: { createdAt: { gte: from, lte: to } },
       select: {
@@ -805,7 +939,7 @@ export async function exportReport(
         createdAt: true,
         recipient: { select: { email: true } },
       },
-      orderBy: { createdAt: 'asc' },
+      orderBy: { createdAt: "asc" },
     });
     const rows = notifications.map((notification) => ({
       id: notification.id,
@@ -814,12 +948,12 @@ export async function exportReport(
       attempts: notification.attemptCount,
       recipient: notification.recipient.email,
       createdAt: notification.createdAt.toISOString(),
-      sentAt: notification.sentAt?.toISOString() ?? '',
+      sentAt: notification.sentAt?.toISOString() ?? "",
     }));
-    return format === 'json' ? { rows } : { csv: toCsv(rows) };
+    return format === "json" ? { rows } : { csv: toCsv(rows) };
   }
 
-  if (type === 'audit') {
+  if (type === "audit") {
     const logs = await prisma.auditLog.findMany({
       where: { createdAt: { gte: from, lte: to } },
       select: {
@@ -830,51 +964,59 @@ export async function exportReport(
         createdAt: true,
         actor: { select: { email: true } },
       },
-      orderBy: { createdAt: 'asc' },
+      orderBy: { createdAt: "asc" },
     });
     const rows = logs.map((log) => ({
       id: log.id,
       action: log.action,
       entityType: log.entityType,
-      entityId: log.entityId ?? '',
-      actor: log.actor?.email ?? '',
+      entityId: log.entityId ?? "",
+      actor: log.actor?.email ?? "",
       createdAt: log.createdAt.toISOString(),
     }));
-    return format === 'json' ? { rows } : { csv: toCsv(rows) };
+    return format === "json" ? { rows } : { csv: toCsv(rows) };
   }
 
   const analytics = await prisma.ticket.groupBy({
-    by: ['departmentId', 'status'],
+    by: ["departmentId", "status"],
     where: {
       createdAt: { gte: from, lte: to },
-      ...(options.academicPeriodId ? { academicPeriodId: options.academicPeriodId } : {}),
+      ...(options.academicPeriodId
+        ? { academicPeriodId: options.academicPeriodId }
+        : {}),
     },
     _count: { _all: true },
   });
-  const departments = await prisma.department.findMany({ select: { id: true, name: true } });
-  const nameById = new Map(departments.map((department) => [department.id, department.name]));
+  const departments = await prisma.department.findMany({
+    select: { id: true, name: true },
+  });
+  const nameById = new Map(
+    departments.map((department) => [department.id, department.name]),
+  );
   const rows = analytics.map((entry) => ({
     period: periodLabel,
     department: nameById.get(entry.departmentId) ?? entry.departmentId,
     status: entry.status,
     count: entry._count._all,
   }));
-  return format === 'json' ? { rows } : { csv: toCsv(rows) };
+  return format === "json" ? { rows } : { csv: toCsv(rows) };
 }
 
 export function toCsv(rows: Record<string, unknown>[]): string {
-  if (rows.length === 0) return '';
+  if (rows.length === 0) return "";
   const headers = Object.keys(rows[0] as Record<string, unknown>);
   const escape = (value: unknown): string => {
-    const text = value === null || value === undefined ? '' : String(value);
+    const text = value === null || value === undefined ? "" : String(value);
     if (/[",\n]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
     return text;
   };
-  const lines = [headers.join(',')];
+  const lines = [headers.join(",")];
   for (const row of rows) {
-    lines.push(headers.map((header) => escape(row[header])).join(','));
+    lines.push(headers.map((header) => escape(row[header])).join(","));
   }
-  return lines.join('\n');
+  return lines.join("\n");
 }
 
-export const ASSIGNABLE_ROLE_NAMES = Object.keys(ASSIGNABLE_ROLES) as RoleName[];
+export const ASSIGNABLE_ROLE_NAMES = Object.keys(
+  ASSIGNABLE_ROLES,
+) as RoleName[];

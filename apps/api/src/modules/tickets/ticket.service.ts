@@ -1,4 +1,4 @@
-import type { Prisma, Ticket } from '@prisma/client';
+import type { Prisma, Ticket } from "@prisma/client";
 import {
   STATUS_LABELS,
   PRIORITY_LABELS,
@@ -10,18 +10,31 @@ import {
   type SemesterTerm,
   type TicketPriority,
   type TicketStatus,
-} from '@campus-resolve/shared';
-import { prisma } from '../../lib/prisma';
-import { clock } from '../../config/clock';
-import { getConfig } from '../../config/env';
-import { badRequest, conflict, forbidden, invalidTransition, notFound } from '../../lib/errors';
-import { paginate, resolvePagination, type PaginationOptions } from '../../lib/pagination';
-import { queueNotification } from '../notifications/notification.service';
-import { getSettings } from '../admin/admin.service';
-import { computeDeadlines, getServiceTarget } from '../reminders/service-target.service';
-import { resolveRouting } from './routing.service';
-import type { AuthContext } from '../auth/auth.types';
-import * as policy from './ticket.policy';
+} from "@campus-resolve/shared";
+import { prisma } from "../../lib/prisma";
+import { clock } from "../../config/clock";
+import { getConfig } from "../../config/env";
+import {
+  badRequest,
+  conflict,
+  forbidden,
+  invalidTransition,
+  notFound,
+} from "../../lib/errors";
+import {
+  paginate,
+  resolvePagination,
+  type PaginationOptions,
+} from "../../lib/pagination";
+import { queueNotification } from "../notifications/notification.service";
+import { getSettings } from "../admin/admin.service";
+import {
+  computeDeadlines,
+  getServiceTarget,
+} from "../reminders/service-target.service";
+import { resolveRouting } from "./routing.service";
+import type { AuthContext } from "../auth/auth.types";
+import * as policy from "./ticket.policy";
 
 /** An internal note shorter than this is not considered a substantive update. */
 export const MIN_SUBSTANTIVE_NOTE_LENGTH = 10;
@@ -68,14 +81,14 @@ async function nextReference(tx: Tx): Promise<string> {
 async function scheduleReminderJob(
   tx: Tx,
   ticketId: string,
-  kind: 'UNTOUCHED' | 'NEXT_ACTION',
+  kind: "UNTOUCHED" | "NEXT_ACTION",
   dueAt: Date,
 ): Promise<void> {
   const occurrenceKey = `${ticketId}:${kind}:${dueAt.toISOString()}`;
   await tx.job.upsert({
     where: { dedupeKey: `reminder:${kind}:${occurrenceKey}` },
     create: {
-      type: 'TICKET_REMINDER',
+      type: "TICKET_REMINDER",
       payload: { ticketId, kind, occurrenceKey, dueAt: dueAt.toISOString() },
       dedupeKey: `reminder:${kind}:${occurrenceKey}`,
       runAt: dueAt,
@@ -90,24 +103,24 @@ async function writeHistory(
     ticketId: string;
     actorId: string | null;
     actionType:
-      | 'CREATED'
-      | 'STATUS_CHANGED'
-      | 'ASSIGNED'
-      | 'REASSIGNED'
-      | 'PRIORITY_CHANGED'
-      | 'ESCALATED'
-      | 'RESOLVED'
-      | 'REOPENED'
-      | 'CLOSED'
-      | 'WITHDRAWN'
-      | 'MESSAGE_ADDED'
-      | 'NOTE_ADDED'
-      | 'ATTACHMENT_ADDED'
-      | 'FEEDBACK_ADDED'
-      | 'INFORMATION_REQUESTED'
-      | 'REMINDER_SENT'
-      | 'SLA_BREACHED'
-      | 'TRANSFERRED';
+      | "CREATED"
+      | "STATUS_CHANGED"
+      | "ASSIGNED"
+      | "REASSIGNED"
+      | "PRIORITY_CHANGED"
+      | "ESCALATED"
+      | "RESOLVED"
+      | "REOPENED"
+      | "CLOSED"
+      | "WITHDRAWN"
+      | "MESSAGE_ADDED"
+      | "NOTE_ADDED"
+      | "ATTACHMENT_ADDED"
+      | "FEEDBACK_ADDED"
+      | "INFORMATION_REQUESTED"
+      | "REMINDER_SENT"
+      | "SLA_BREACHED"
+      | "TRANSFERRED";
     previousValue?: string | null | undefined;
     newValue?: string | null | undefined;
     reason?: string | null | undefined;
@@ -151,10 +164,19 @@ async function buildPayloadContext(
   },
 ): Promise<TicketPayloadContext> {
   const [category, department, assignee] = await Promise.all([
-    tx.category.findUnique({ where: { id: ticket.categoryId }, select: { name: true } }),
-    tx.department.findUnique({ where: { id: ticket.departmentId }, select: { name: true } }),
+    tx.category.findUnique({
+      where: { id: ticket.categoryId },
+      select: { name: true },
+    }),
+    tx.department.findUnique({
+      where: { id: ticket.departmentId },
+      select: { name: true },
+    }),
     ticket.assignedToId
-      ? tx.user.findUnique({ where: { id: ticket.assignedToId }, select: { fullName: true } })
+      ? tx.user.findUnique({
+          where: { id: ticket.assignedToId },
+          select: { fullName: true },
+        })
       : Promise.resolve(null),
   ]);
 
@@ -162,8 +184,8 @@ async function buildPayloadContext(
     referenceNumber: ticket.referenceNumber,
     status: ticket.status,
     ticketSubject: ticket.subject,
-    categoryName: category?.name ?? 'General',
-    departmentName: department?.name ?? 'Unassigned',
+    categoryName: category?.name ?? "General",
+    departmentName: department?.name ?? "Unassigned",
     submittedAt: ticket.createdAt.toISOString(),
     assignedOfficerName: assignee?.fullName,
   };
@@ -177,7 +199,10 @@ async function buildPayloadContext(
  * report, and a successful submission is never lost because an email failed
  * (PRD §7.3, §8, §21).
  */
-export async function createTicket(auth: AuthContext, input: CreateTicketInput): Promise<Ticket> {
+export async function createTicket(
+  auth: AuthContext,
+  input: CreateTicketInput,
+): Promise<Ticket> {
   const config = getConfig();
   const now = clock.now();
   const settings = await getSettings();
@@ -187,7 +212,8 @@ export async function createTicket(auth: AuthContext, input: CreateTicketInput):
     departmentId: input.departmentId,
     requestedOfficerId: input.assignedToId ?? null,
     useTriageQueue: input.useTriageQueue ?? false,
-    allowStudentOfficerSelection: settings.allowStudentOfficerSelection === true,
+    allowStudentOfficerSelection:
+      settings.allowStudentOfficerSelection === true,
   });
 
   const category = await prisma.category.findUnique({
@@ -195,8 +221,10 @@ export async function createTicket(auth: AuthContext, input: CreateTicketInput):
     select: { defaultPriority: true },
   });
 
-  const priority = input.priority ?? category?.defaultPriority ?? 'NORMAL';
-  const status: TicketStatus = routing.assignedToId ? 'ASSIGNED' : 'AWAITING_ASSIGNMENT';
+  const priority = input.priority ?? category?.defaultPriority ?? "NORMAL";
+  const status: TicketStatus = routing.assignedToId
+    ? "ASSIGNED"
+    : "AWAITING_ASSIGNMENT";
   const currentPeriod = await prisma.academicPeriod.findFirst({
     where: { isCurrent: true },
     select: { id: true },
@@ -232,9 +260,11 @@ export async function createTicket(auth: AuthContext, input: CreateTicketInput):
         assignedAt: routing.assignedToId ? now : null,
         lastMeaningfulStaffActionAt: routing.assignedToId ? now : null,
         reminderCycleStartedAt: routing.assignedToId ? now : null,
-        reminderKind: routing.assignedToId ? 'UNTOUCHED' : null,
+        reminderKind: routing.assignedToId ? "UNTOUCHED" : null,
         nextReminderAt: routing.assignedToId
-          ? new Date(now.getTime() + serviceTarget.reminderIntervalMinutes * 60_000)
+          ? new Date(
+              now.getTime() + serviceTarget.reminderIntervalMinutes * 60_000,
+            )
           : null,
         firstResponseDueAt: deadlines.firstResponseDueAt,
         resolutionDueAt: deadlines.resolutionDueAt,
@@ -244,14 +274,14 @@ export async function createTicket(auth: AuthContext, input: CreateTicketInput):
     const history = await writeHistory(tx, {
       ticketId: created.id,
       actorId: auth.userId,
-      actionType: 'CREATED',
+      actionType: "CREATED",
       newValue: referenceNumber,
       reason:
         routing.notes.length > 0
-          ? routing.notes.join(' ')
+          ? routing.notes.join(" ")
           : routing.assignedToId
-            ? 'Assigned directly to the selected officer.'
-            : 'Sent to the department queue.',
+            ? "Assigned directly to the selected officer."
+            : "Sent to the department queue.",
       metadata: { status, priority, departmentId: routing.departmentId },
     });
 
@@ -261,9 +291,12 @@ export async function createTicket(auth: AuthContext, input: CreateTicketInput):
       {
         recipientId: auth.userId,
         ticketId: created.id,
-        type: 'TICKET_SUBMITTED',
+        type: "TICKET_SUBMITTED",
         idempotencyKey: `ticket-submitted:${created.id}`,
-        payload: { ...payload, nextAction: 'A department officer will acknowledge your report.' },
+        payload: {
+          ...payload,
+          nextAction: "A department officer will acknowledge your report.",
+        },
       },
       tx,
     );
@@ -273,9 +306,12 @@ export async function createTicket(auth: AuthContext, input: CreateTicketInput):
         {
           recipientId: routing.assignedToId,
           ticketId: created.id,
-          type: 'STAFF_TICKET_ASSIGNED',
+          type: "STAFF_TICKET_ASSIGNED",
           idempotencyKey: `staff-assigned:${created.id}:${routing.assignedToId}`,
-          payload: { ...payload, nextAction: 'Acknowledge the report to stop reminders.' },
+          payload: {
+            ...payload,
+            nextAction: "Acknowledge the report to stop reminders.",
+          },
         },
         tx,
       );
@@ -283,7 +319,7 @@ export async function createTicket(auth: AuthContext, input: CreateTicketInput):
         {
           recipientId: auth.userId,
           ticketId: created.id,
-          type: 'TICKET_ASSIGNED',
+          type: "TICKET_ASSIGNED",
           idempotencyKey: `ticket-assigned:${created.id}`,
           payload,
         },
@@ -292,11 +328,15 @@ export async function createTicket(auth: AuthContext, input: CreateTicketInput):
       const firstReminderAt = new Date(
         now.getTime() + serviceTarget.reminderIntervalMinutes * 60_000,
       );
-      await scheduleReminderJob(tx, created.id, 'UNTOUCHED', firstReminderAt);
+      await scheduleReminderJob(tx, created.id, "UNTOUCHED", firstReminderAt);
     } else {
       // Unassigned tickets are routed to the department head for triage.
       const heads = await tx.departmentMembership.findMany({
-        where: { departmentId: routing.departmentId, departmentRole: 'HEAD', isActive: true },
+        where: {
+          departmentId: routing.departmentId,
+          departmentRole: "HEAD",
+          isActive: true,
+        },
         select: { userId: true },
       });
       for (const head of heads) {
@@ -304,7 +344,7 @@ export async function createTicket(auth: AuthContext, input: CreateTicketInput):
           {
             recipientId: head.userId,
             ticketId: created.id,
-            type: 'STAFF_TICKET_QUEUED',
+            type: "STAFF_TICKET_QUEUED",
             idempotencyKey: `staff-queued:${created.id}:${head.userId}`,
             payload,
           },
@@ -316,16 +356,22 @@ export async function createTicket(auth: AuthContext, input: CreateTicketInput):
     if (deadlines.firstResponseDueAt && deadlines.resolutionDueAt) {
       await tx.job.create({
         data: {
-          type: 'SLA_FIRST_RESPONSE',
-          payload: { ticketId: created.id, dueAt: deadlines.firstResponseDueAt.toISOString() },
+          type: "SLA_FIRST_RESPONSE",
+          payload: {
+            ticketId: created.id,
+            dueAt: deadlines.firstResponseDueAt.toISOString(),
+          },
           dedupeKey: `sla-first-response:${created.id}`,
           runAt: deadlines.firstResponseDueAt,
         },
       });
       await tx.job.create({
         data: {
-          type: 'SLA_RESOLUTION',
-          payload: { ticketId: created.id, dueAt: deadlines.resolutionDueAt.toISOString() },
+          type: "SLA_RESOLUTION",
+          payload: {
+            ticketId: created.id,
+            dueAt: deadlines.resolutionDueAt.toISOString(),
+          },
           dedupeKey: `sla-resolution:${created.id}`,
           runAt: deadlines.resolutionDueAt,
         },
@@ -345,19 +391,19 @@ export interface TicketScopeFilter {
 
 /** Statuses that still need work from someone. */
 const OPEN_STATUSES: TicketStatus[] = [
-  'SUBMITTED',
-  'AWAITING_ASSIGNMENT',
-  'ASSIGNED',
-  'ACKNOWLEDGED',
-  'IN_PROGRESS',
-  'AWAITING_STUDENT',
-  'AWAITING_EXTERNAL',
-  'ESCALATED',
-  'REOPENED',
+  "SUBMITTED",
+  "AWAITING_ASSIGNMENT",
+  "ASSIGNED",
+  "ACKNOWLEDGED",
+  "IN_PROGRESS",
+  "AWAITING_STUDENT",
+  "AWAITING_EXTERNAL",
+  "ESCALATED",
+  "REOPENED",
 ];
 
 export interface RoleDashboard {
-  role: 'STUDENT' | 'OFFICER' | 'DEPARTMENT_HEAD' | 'ADMIN';
+  role: "STUDENT" | "OFFICER" | "DEPARTMENT_HEAD" | "ADMIN";
   period: {
     id: string;
     label: string;
@@ -391,8 +437,16 @@ export interface RoleDashboard {
     averageResolutionMinutes: number | null;
   };
   trend: Array<{ date: string; created: number; resolved: number }>;
-  statusBreakdown: Array<{ status: TicketStatus; label: string; count: number }>;
-  priorityBreakdown: Array<{ priority: TicketPriority; label: string; count: number }>;
+  statusBreakdown: Array<{
+    status: TicketStatus;
+    label: string;
+    count: number;
+  }>;
+  priorityBreakdown: Array<{
+    priority: TicketPriority;
+    label: string;
+    count: number;
+  }>;
   departments: Array<{
     id: string;
     name: string;
@@ -409,29 +463,31 @@ export interface RoleDashboard {
  * `buildTicketScopeFilter`, so students only see their own reports and staff
  * only see the departments they belong to. Admins get the institution view.
  */
-export async function getRoleDashboard(auth: AuthContext): Promise<RoleDashboard> {
+export async function getRoleDashboard(
+  auth: AuthContext,
+): Promise<RoleDashboard> {
   const scope = buildTicketScopeFilter(auth);
   const isGlobal = policy.isGlobalAdmin(auth);
   const isStaff =
     isGlobal ||
-    auth.permissions.has('ticket:read:department') ||
-    auth.permissions.has('ticket:read:any');
+    auth.permissions.has("ticket:read:department") ||
+    auth.permissions.has("ticket:read:any");
   const isHead = auth.departments.some(
-    (department) => department.isActive && department.departmentRole === 'HEAD',
+    (department) => department.isActive && department.departmentRole === "HEAD",
   );
-  const role: RoleDashboard['role'] = isGlobal
-    ? 'ADMIN'
+  const role: RoleDashboard["role"] = isGlobal
+    ? "ADMIN"
     : isHead
-      ? 'DEPARTMENT_HEAD'
+      ? "DEPARTMENT_HEAD"
       : isStaff
-        ? 'OFFICER'
-        : 'STUDENT';
+        ? "OFFICER"
+        : "STUDENT";
 
   const overdueWhere: Prisma.TicketWhereInput = {
     OR: [
       { firstResponseOverdue: true },
       { resolutionOverdue: true },
-      { status: 'ESCALATED' },
+      { status: "ESCALATED" },
     ],
   };
 
@@ -449,16 +505,26 @@ export async function getRoleDashboard(auth: AuthContext): Promise<RoleDashboard
     newSinceLastLogin,
   ] = await Promise.all([
     prisma.ticket.count({ where: scope }),
-    prisma.ticket.count({ where: { AND: [scope, { status: { in: OPEN_STATUSES } }] } }),
+    prisma.ticket.count({
+      where: { AND: [scope, { status: { in: OPEN_STATUSES } }] },
+    }),
     prisma.ticket.count({ where: { AND: [scope, { assignedToId: null }] } }),
     prisma.ticket.count({ where: { AND: [scope, overdueWhere] } }),
-    prisma.ticket.count({ where: { AND: [scope, { escalationLevel: { gt: 0 } }] } }),
     prisma.ticket.count({
-      where: { AND: [scope, { status: { in: ['RESOLVED', 'CLOSED'] } }] },
+      where: { AND: [scope, { escalationLevel: { gt: 0 } }] },
     }),
-    prisma.ticket.count({ where: { AND: [scope, { status: 'AWAITING_STUDENT' }] } }),
-    prisma.ticket.count({ where: { AND: [scope, { reopenedCount: { gt: 0 } }] } }),
-    prisma.ticket.count({ where: { AND: [scope, { assignedToId: auth.userId }] } }),
+    prisma.ticket.count({
+      where: { AND: [scope, { status: { in: ["RESOLVED", "CLOSED"] } }] },
+    }),
+    prisma.ticket.count({
+      where: { AND: [scope, { status: "AWAITING_STUDENT" }] },
+    }),
+    prisma.ticket.count({
+      where: { AND: [scope, { reopenedCount: { gt: 0 } }] },
+    }),
+    prisma.ticket.count({
+      where: { AND: [scope, { assignedToId: auth.userId }] },
+    }),
     prisma.ticket.count({ where: { ...scope, studentId: auth.userId } }),
     auth.lastLoginAt
       ? prisma.ticket.count({
@@ -479,17 +545,26 @@ export async function getRoleDashboard(auth: AuthContext): Promise<RoleDashboard
   const average = (values: number[]): number | null =>
     values.length === 0
       ? null
-      : Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10;
+      : Math.round(
+          (values.reduce((sum, value) => sum + value, 0) / values.length) * 10,
+        ) / 10;
 
   const firstResponseMinutes = average(
     responseRows
       .filter((ticket) => ticket.firstResponseAt)
-      .map((ticket) => (ticket.firstResponseAt!.getTime() - ticket.createdAt.getTime()) / 60_000),
+      .map(
+        (ticket) =>
+          (ticket.firstResponseAt!.getTime() - ticket.createdAt.getTime()) /
+          60_000,
+      ),
   );
   const resolutionMinutes = average(
     resolutionRows
       .filter((ticket) => ticket.resolvedAt)
-      .map((ticket) => (ticket.resolvedAt!.getTime() - ticket.createdAt.getTime()) / 60_000),
+      .map(
+        (ticket) =>
+          (ticket.resolvedAt!.getTime() - ticket.createdAt.getTime()) / 60_000,
+      ),
   );
 
   const trendDays = 14;
@@ -497,20 +572,37 @@ export async function getRoleDashboard(auth: AuthContext): Promise<RoleDashboard
   trendStart.setUTCHours(0, 0, 0, 0);
   trendStart.setUTCDate(trendStart.getUTCDate() - (trendDays - 1));
 
-  const [createdRows, resolvedRows, statusGroups, priorityGroups, departmentGroups] =
-    await Promise.all([
-      prisma.ticket.findMany({
-        where: { AND: [scope, { createdAt: { gte: trendStart } }] },
-        select: { createdAt: true },
-      }),
-      prisma.ticket.findMany({
-        where: { AND: [scope, { resolvedAt: { gte: trendStart } }] },
-        select: { resolvedAt: true },
-      }),
-      prisma.ticket.groupBy({ by: ['status'], where: scope, _count: { _all: true } }),
-      prisma.ticket.groupBy({ by: ['priority'], where: scope, _count: { _all: true } }),
-      prisma.ticket.groupBy({ by: ['departmentId'], where: scope, _count: { _all: true } }),
-    ]);
+  const [
+    createdRows,
+    resolvedRows,
+    statusGroups,
+    priorityGroups,
+    departmentGroups,
+  ] = await Promise.all([
+    prisma.ticket.findMany({
+      where: { AND: [scope, { createdAt: { gte: trendStart } }] },
+      select: { createdAt: true },
+    }),
+    prisma.ticket.findMany({
+      where: { AND: [scope, { resolvedAt: { gte: trendStart } }] },
+      select: { resolvedAt: true },
+    }),
+    prisma.ticket.groupBy({
+      by: ["status"],
+      where: scope,
+      _count: { _all: true },
+    }),
+    prisma.ticket.groupBy({
+      by: ["priority"],
+      where: scope,
+      _count: { _all: true },
+    }),
+    prisma.ticket.groupBy({
+      by: ["departmentId"],
+      where: scope,
+      _count: { _all: true },
+    }),
+  ]);
 
   const dayKey = (value: Date): string => value.toISOString().slice(0, 10);
   const createdPerDay = new Map<string, number>();
@@ -556,10 +648,15 @@ export async function getRoleDashboard(auth: AuthContext): Promise<RoleDashboard
    * Students only ever see departments their own reports were routed to.
    */
   const staffDepartmentIds = isStaff
-    ? auth.departments.filter((department) => department.isActive).map((d) => d.departmentId)
+    ? auth.departments
+        .filter((department) => department.isActive)
+        .map((d) => d.departmentId)
     : [];
   const departmentIds = Array.from(
-    new Set([...staffDepartmentIds, ...departmentGroups.map((group) => group.departmentId)]),
+    new Set([
+      ...staffDepartmentIds,
+      ...departmentGroups.map((group) => group.departmentId),
+    ]),
   );
 
   const departmentRows =
@@ -577,20 +674,34 @@ export async function getRoleDashboard(auth: AuthContext): Promise<RoleDashboard
 
   const departments = await Promise.all(
     departmentRows
-      .sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name))
+      .sort(
+        (left, right) =>
+          left.sortOrder - right.sortOrder ||
+          left.name.localeCompare(right.name),
+      )
       .map(async (department) => {
         const departmentScope: Prisma.TicketWhereInput = {
           AND: [scope, { departmentId: department.id }],
         };
-        const [departmentTotal, departmentOpen, departmentUnassigned, departmentOverdue] =
-          await Promise.all([
-            prisma.ticket.count({ where: departmentScope }),
-            prisma.ticket.count({
-              where: { AND: [departmentScope, { status: { in: OPEN_STATUSES } }] },
-            }),
-            prisma.ticket.count({ where: { AND: [departmentScope, { assignedToId: null }] } }),
-            prisma.ticket.count({ where: { AND: [departmentScope, overdueWhere] } }),
-          ]);
+        const [
+          departmentTotal,
+          departmentOpen,
+          departmentUnassigned,
+          departmentOverdue,
+        ] = await Promise.all([
+          prisma.ticket.count({ where: departmentScope }),
+          prisma.ticket.count({
+            where: {
+              AND: [departmentScope, { status: { in: OPEN_STATUSES } }],
+            },
+          }),
+          prisma.ticket.count({
+            where: { AND: [departmentScope, { assignedToId: null }] },
+          }),
+          prisma.ticket.count({
+            where: { AND: [departmentScope, overdueWhere] },
+          }),
+        ]);
         return {
           id: department.id,
           name: department.name,
@@ -598,7 +709,8 @@ export async function getRoleDashboard(auth: AuthContext): Promise<RoleDashboard
           open: departmentOpen,
           unassigned: departmentUnassigned,
           overdue: departmentOverdue,
-          resolutionTargetMinutes: department.serviceTarget?.resolutionMinutes ?? null,
+          resolutionTargetMinutes:
+            department.serviceTarget?.resolutionMinutes ?? null,
         };
       }),
   );
@@ -639,7 +751,8 @@ export async function getRoleDashboard(auth: AuthContext): Promise<RoleDashboard
       resolved,
       awaitingStudent,
       reopened: reopenedTickets,
-      resolutionRate: total === 0 ? 0 : Math.round((resolved / total) * 1000) / 10,
+      resolutionRate:
+        total === 0 ? 0 : Math.round((resolved / total) * 1000) / 10,
       assignedToMe,
       submittedByMe,
       newSinceLastLogin,
@@ -655,8 +768,9 @@ export async function getRoleDashboard(auth: AuthContext): Promise<RoleDashboard
   };
 }
 
-
-export function buildTicketScopeFilter(auth: AuthContext): Prisma.TicketWhereInput {
+export function buildTicketScopeFilter(
+  auth: AuthContext,
+): Prisma.TicketWhereInput {
   if (policy.isGlobalAdmin(auth)) return {};
   const departmentIds = auth.departments
     .filter((scope) => scope.isActive)
@@ -664,14 +778,18 @@ export function buildTicketScopeFilter(auth: AuthContext): Prisma.TicketWhereInp
 
   const staffConditions: Prisma.TicketWhereInput[] = [
     { assignedToId: auth.userId },
-    ...(departmentIds.length > 0 ? [{ departmentId: { in: departmentIds } }] : []),
+    ...(departmentIds.length > 0
+      ? [{ departmentId: { in: departmentIds } }]
+      : []),
   ];
 
   return {
     OR: [
       { studentId: auth.userId },
-      ...(auth.permissions.has('ticket:read:department') ? staffConditions : []),
-      ...(auth.permissions.has('ticket:read:any') ? [{}] : []),
+      ...(auth.permissions.has("ticket:read:department")
+        ? staffConditions
+        : []),
+      ...(auth.permissions.has("ticket:read:any") ? [{}] : []),
     ],
   };
 }
@@ -693,11 +811,14 @@ export interface ListTicketsOptions extends PaginationOptions {
   reopened?: boolean | undefined;
   from?: Date | undefined;
   to?: Date | undefined;
-  sort?: 'createdAt' | 'updatedAt' | 'referenceNumber' | 'priority' | undefined;
-  order?: 'asc' | 'desc' | undefined;
+  sort?: "createdAt" | "updatedAt" | "referenceNumber" | "priority" | undefined;
+  order?: "asc" | "desc" | undefined;
 }
 
-export async function listTickets(auth: AuthContext, options: ListTicketsOptions) {
+export async function listTickets(
+  auth: AuthContext,
+  options: ListTicketsOptions,
+) {
   const { skip, take } = resolvePagination(options);
 
   const scope = buildTicketScopeFilter(auth);
@@ -705,23 +826,33 @@ export async function listTickets(auth: AuthContext, options: ListTicketsOptions
     AND: [
       scope,
       options.status
-        ? { status: { in: Array.isArray(options.status) ? options.status : [options.status] } }
+        ? {
+            status: {
+              in: Array.isArray(options.status)
+                ? options.status
+                : [options.status],
+            },
+          }
         : {},
       options.priority
         ? {
             priority: {
-              in: Array.isArray(options.priority) ? options.priority : [options.priority],
+              in: Array.isArray(options.priority)
+                ? options.priority
+                : [options.priority],
             },
           }
         : {},
       options.categoryId ? { categoryId: options.categoryId } : {},
       options.departmentId ? { departmentId: options.departmentId } : {},
-      options.academicPeriodId ? { academicPeriodId: options.academicPeriodId } : {},
+      options.academicPeriodId
+        ? { academicPeriodId: options.academicPeriodId }
+        : {},
       options.assignedToId ? { assignedToId: options.assignedToId } : {},
       options.unassigned ? { assignedToId: null } : {},
-      options.awaitingStudent ? { status: 'AWAITING_STUDENT' } : {},
+      options.awaitingStudent ? { status: "AWAITING_STUDENT" } : {},
       options.open ? { status: { notIn: [...INACTIVE_STATUSES] } } : {},
-      options.resolved ? { status: { in: ['RESOLVED', 'CLOSED'] } } : {},
+      options.resolved ? { status: { in: ["RESOLVED", "CLOSED"] } } : {},
       options.escalated ? { escalationLevel: { gt: 0 } } : {},
       options.reopened ? { reopenedCount: { gt: 0 } } : {},
       options.overdue
@@ -729,7 +860,7 @@ export async function listTickets(auth: AuthContext, options: ListTicketsOptions
             OR: [
               { firstResponseOverdue: true },
               { resolutionOverdue: true },
-              { status: 'ESCALATED' },
+              { status: "ESCALATED" },
             ],
           }
         : {},
@@ -738,17 +869,24 @@ export async function listTickets(auth: AuthContext, options: ListTicketsOptions
       options.search
         ? {
             OR: [
-              { subject: { contains: options.search, mode: 'insensitive' } },
-              { referenceNumber: { contains: options.search, mode: 'insensitive' } },
-              { description: { contains: options.search, mode: 'insensitive' } },
+              { subject: { contains: options.search, mode: "insensitive" } },
+              {
+                referenceNumber: {
+                  contains: options.search,
+                  mode: "insensitive",
+                },
+              },
+              {
+                description: { contains: options.search, mode: "insensitive" },
+              },
             ],
           }
         : {},
     ],
   };
 
-  const sortField = options.sort ?? 'createdAt';
-  const order = options.order ?? 'desc';
+  const sortField = options.sort ?? "createdAt";
+  const order = options.order ?? "desc";
 
   const [items, total] = await Promise.all([
     prisma.ticket.findMany({
@@ -785,7 +923,11 @@ export function toTicketSummary(ticket: {
   escalationLevel: number;
   category?: { id: string; name: string } | undefined;
   department?: { id: string; name: string } | undefined;
-  assignedTo?: { id: string; fullName: true } | { id: string; fullName: string } | null | undefined;
+  assignedTo?:
+    | { id: string; fullName: true }
+    | { id: string; fullName: string }
+    | null
+    | undefined;
 }) {
   return {
     id: ticket.id,
@@ -848,14 +990,19 @@ export interface TicketDetail {
   assessmentReference: string | null;
   transactionReference: string | null;
   preferredContactMethod: string | null;
-  student: { id: string; fullName: string; studentId: string | null; email: string };
+  student: {
+    id: string;
+    fullName: string;
+    studentId: string | null;
+    email: string;
+  };
   category: { id: string; name: string };
   department: { id: string; name: string };
   assignedTo: { id: string; fullName: string } | null;
   messages: Array<{
     id: string;
     body: string;
-    visibility: 'PUBLIC' | 'INTERNAL';
+    visibility: "PUBLIC" | "INTERNAL";
     createdAt: Date;
     sender: { id: string; fullName: string; isStaff: boolean };
   }>;
@@ -879,17 +1026,24 @@ export interface TicketDetail {
   feedback: { rating: number; comment: string | null; createdAt: Date } | null;
 }
 
-export async function getTicketForUser(auth: AuthContext, ticketId: string): Promise<TicketDetail> {
+export async function getTicketForUser(
+  auth: AuthContext,
+  ticketId: string,
+): Promise<TicketDetail> {
   const ticket = await prisma.ticket.findUnique({
     where: { id: ticketId },
     include: {
-      student: { select: { id: true, fullName: true, studentId: true, email: true } },
+      student: {
+        select: { id: true, fullName: true, studentId: true, email: true },
+      },
       category: { select: { id: true, name: true } },
       department: { select: { id: true, name: true } },
       assignedTo: { select: { id: true, fullName: true } },
-      academicPeriod: { select: { id: true, academicYear: true, semester: true } },
+      academicPeriod: {
+        select: { id: true, academicYear: true, semester: true },
+      },
       messages: {
-        orderBy: { createdAt: 'asc' },
+        orderBy: { createdAt: "asc" },
         include: {
           sender: {
             select: {
@@ -901,23 +1055,24 @@ export async function getTicketForUser(auth: AuthContext, ticketId: string): Pro
         },
       },
       attachments: {
-        orderBy: { createdAt: 'asc' },
+        orderBy: { createdAt: "asc" },
         include: { uploadedBy: { select: { id: true, fullName: true } } },
       },
       history: {
-        orderBy: { createdAt: 'asc' },
+        orderBy: { createdAt: "asc" },
         include: { actor: { select: { id: true, fullName: true } } },
       },
       feedback: true,
     },
   });
 
-  if (!ticket) throw notFound('Ticket not found.');
+  if (!ticket) throw notFound("Ticket not found.");
   if (!policy.canViewTicket(auth, ticket))
-    throw forbidden('You do not have access to this ticket.');
+    throw forbidden("You do not have access to this ticket.");
 
   const isStudentOwner = policy.isOwner(auth, ticket);
-  const canSeeInternal = !isStudentOwner && policy.canAddInternalNote(auth, ticket);
+  const canSeeInternal =
+    !isStudentOwner && policy.canAddInternalNote(auth, ticket);
 
   return {
     id: ticket.id,
@@ -966,7 +1121,7 @@ export async function getTicketForUser(auth: AuthContext, ticketId: string): Pro
     department: ticket.department,
     assignedTo: ticket.assignedTo,
     messages: ticket.messages
-      .filter((message) => canSeeInternal || message.visibility === 'PUBLIC')
+      .filter((message) => canSeeInternal || message.visibility === "PUBLIC")
       .map((message) => ({
         id: message.id,
         body: message.messageBody,
@@ -975,7 +1130,9 @@ export async function getTicketForUser(auth: AuthContext, ticketId: string): Pro
         sender: {
           id: message.sender.id,
           fullName: message.sender.fullName,
-          isStaff: message.sender.roles.some((role) => role.role.name !== 'STUDENT'),
+          isStaff: message.sender.roles.some(
+            (role) => role.role.name !== "STUDENT",
+          ),
         },
       })),
     attachments: ticket.attachments.map((attachment) => ({
@@ -993,7 +1150,9 @@ export async function getTicketForUser(auth: AuthContext, ticketId: string): Pro
       newValue: entry.newValue,
       reason: entry.reason,
       createdAt: entry.createdAt,
-      actor: entry.actor ? { id: entry.actor.id, fullName: entry.actor.fullName } : null,
+      actor: entry.actor
+        ? { id: entry.actor.id, fullName: entry.actor.fullName }
+        : null,
     })),
     feedback: ticket.feedback
       ? {
@@ -1007,7 +1166,7 @@ export async function getTicketForUser(auth: AuthContext, ticketId: string): Pro
 
 async function loadTicketForAction(ticketId: string) {
   const ticket = await prisma.ticket.findUnique({ where: { id: ticketId } });
-  if (!ticket) throw notFound('Ticket not found.');
+  if (!ticket) throw notFound("Ticket not found.");
   return ticket;
 }
 
@@ -1021,13 +1180,15 @@ export async function postMessage(
   body: string,
 ): Promise<{ id: string; createdAt: Date }> {
   const ticket = await loadTicketForAction(ticketId);
-  if (!policy.canReply(auth, ticket)) throw forbidden('You cannot reply on this ticket.');
+  if (!policy.canReply(auth, ticket))
+    throw forbidden("You cannot reply on this ticket.");
   if (isInactiveStatus(ticket.status)) {
-    throw conflict('This ticket is closed and cannot receive new messages.');
+    throw conflict("This ticket is closed and cannot receive new messages.");
   }
 
   const now = clock.now();
-  const isStaff = policy.canAddInternalNote(auth, ticket) && !policy.isOwner(auth, ticket);
+  const isStaff =
+    policy.canAddInternalNote(auth, ticket) && !policy.isOwner(auth, ticket);
 
   const message = await prisma.$transaction(async (tx) => {
     const created = await tx.ticketMessage.create({
@@ -1035,14 +1196,14 @@ export async function postMessage(
         ticketId,
         senderId: auth.userId,
         messageBody: body,
-        visibility: 'PUBLIC',
+        visibility: "PUBLIC",
       },
     });
 
     await writeHistory(tx, {
       ticketId,
       actorId: auth.userId,
-      actionType: 'MESSAGE_ADDED',
+      actionType: "MESSAGE_ADDED",
       reason: body.slice(0, 500),
     });
 
@@ -1054,16 +1215,19 @@ export async function postMessage(
         ticket,
         auth,
         now,
-        'A staff member replied on the ticket.',
+        "A staff member replied on the ticket.",
       );
       if (!ticket.firstResponseAt) {
-        await tx.ticket.update({ where: { id: ticketId }, data: { firstResponseAt: now } });
+        await tx.ticket.update({
+          where: { id: ticketId },
+          data: { firstResponseAt: now },
+        });
       }
       await queueNotification(
         {
           recipientId: ticket.studentId,
           ticketId,
-          type: 'TICKET_REPLY',
+          type: "TICKET_REPLY",
           idempotencyKey: `ticket-reply:${created.id}`,
           payload: { ...payload, actorName: auth.fullName, messageBody: body },
         },
@@ -1074,29 +1238,39 @@ export async function postMessage(
       const studentReplyReminderAt = ticket.assignedToId
         ? new Date(
             now.getTime() +
-              (await getServiceTarget(ticket.departmentId)).reminderIntervalMinutes * 60_000,
+              (await getServiceTarget(ticket.departmentId))
+                .reminderIntervalMinutes *
+                60_000,
           )
         : null;
       await tx.ticket.update({
         where: { id: ticketId },
         data: {
           lastStudentReplyAt: now,
-          status: ticket.status === 'AWAITING_STUDENT' ? 'IN_PROGRESS' : ticket.status,
-          reminderKind: ticket.assignedToId ? 'UNTOUCHED' : null,
+          status:
+            ticket.status === "AWAITING_STUDENT"
+              ? "IN_PROGRESS"
+              : ticket.status,
+          reminderKind: ticket.assignedToId ? "UNTOUCHED" : null,
           reminderCycleStartedAt: ticket.assignedToId ? now : null,
           nextReminderAt: studentReplyReminderAt,
           remindersSentInCycle: 0,
         },
       });
       if (studentReplyReminderAt) {
-        await scheduleReminderJob(tx, ticketId, 'UNTOUCHED', studentReplyReminderAt);
+        await scheduleReminderJob(
+          tx,
+          ticketId,
+          "UNTOUCHED",
+          studentReplyReminderAt,
+        );
       }
       if (ticket.assignedToId) {
         await queueNotification(
           {
             recipientId: ticket.assignedToId,
             ticketId,
-            type: 'STAFF_TICKET_REPLIED',
+            type: "STAFF_TICKET_REPLIED",
             idempotencyKey: `staff-replied:${created.id}`,
             payload: { ...payload, messageBody: body },
           },
@@ -1122,10 +1296,10 @@ export async function postInternalNote(
 ): Promise<{ id: string; createdAt: Date; substantive: boolean }> {
   const ticket = await loadTicketForAction(ticketId);
   if (!policy.canAddInternalNote(auth, ticket)) {
-    throw forbidden('Only authorised staff can add internal notes.');
+    throw forbidden("Only authorised staff can add internal notes.");
   }
   if (isInactiveStatus(ticket.status)) {
-    throw conflict('This ticket is closed.');
+    throw conflict("This ticket is closed.");
   }
 
   const now = clock.now();
@@ -1133,14 +1307,19 @@ export async function postInternalNote(
 
   const note = await prisma.$transaction(async (tx) => {
     const created = await tx.ticketMessage.create({
-      data: { ticketId, senderId: auth.userId, messageBody: body, visibility: 'INTERNAL' },
+      data: {
+        ticketId,
+        senderId: auth.userId,
+        messageBody: body,
+        visibility: "INTERNAL",
+      },
     });
 
     await writeHistory(tx, {
       ticketId,
       actorId: auth.userId,
-      actionType: 'NOTE_ADDED',
-      reason: 'Internal note added.',
+      actionType: "NOTE_ADDED",
+      reason: "Internal note added.",
     });
 
     if (substantive) {
@@ -1149,7 +1328,7 @@ export async function postInternalNote(
         ticket,
         auth,
         now,
-        'A substantive internal note was recorded.',
+        "A substantive internal note was recorded.",
       );
     }
 
@@ -1180,34 +1359,34 @@ async function applyMeaningfulStaffAction(
     data: {
       lastMeaningfulStaffActionAt: now,
       remindersSentInCycle: 0,
-      reminderKind: nextReminderAt ? 'NEXT_ACTION' : null,
+      reminderKind: nextReminderAt ? "NEXT_ACTION" : null,
       nextReminderAt,
     },
   });
 
   if (nextReminderAt) {
-    await scheduleReminderJob(tx, ticket.id, 'NEXT_ACTION', nextReminderAt);
+    await scheduleReminderJob(tx, ticket.id, "NEXT_ACTION", nextReminderAt);
   }
 
   await writeHistory(tx, {
     ticketId: ticket.id,
     actorId: auth.userId,
-    actionType: 'REMINDER_SENT',
-    newValue: 'action-recorded',
+    actionType: "REMINDER_SENT",
+    newValue: "action-recorded",
     reason,
   });
 }
 
 function requiresStaffActionStatus(status: TicketStatus): boolean {
   return [
-    'SUBMITTED',
-    'AWAITING_ASSIGNMENT',
-    'ASSIGNED',
-    'ACKNOWLEDGED',
-    'IN_PROGRESS',
-    'AWAITING_EXTERNAL',
-    'ESCALATED',
-    'REOPENED',
+    "SUBMITTED",
+    "AWAITING_ASSIGNMENT",
+    "ASSIGNED",
+    "ACKNOWLEDGED",
+    "IN_PROGRESS",
+    "AWAITING_EXTERNAL",
+    "ESCALATED",
+    "REOPENED",
   ].includes(status);
 }
 
@@ -1215,12 +1394,16 @@ function requiresStaffActionStatus(status: TicketStatus): boolean {
 export async function acknowledgeTicket(auth: AuthContext, ticketId: string) {
   const ticket = await loadTicketForAction(ticketId);
   if (!policy.canChangeStatus(auth, ticket)) {
-    throw forbidden('You cannot acknowledge this ticket.');
+    throw forbidden("You cannot acknowledge this ticket.");
   }
   if (
-    !['ASSIGNED', 'AWAITING_ASSIGNMENT', 'SUBMITTED', 'ESCALATED', 'REOPENED'].includes(
-      ticket.status,
-    )
+    ![
+      "ASSIGNED",
+      "AWAITING_ASSIGNMENT",
+      "SUBMITTED",
+      "ESCALATED",
+      "REOPENED",
+    ].includes(ticket.status)
   ) {
     throw invalidTransition(
       `A ticket in status "${STATUS_LABELS[ticket.status]}" cannot be acknowledged.`,
@@ -1230,38 +1413,43 @@ export async function acknowledgeTicket(auth: AuthContext, ticketId: string) {
   const now = clock.now();
   await prisma.$transaction(async (tx) => {
     const target = await getServiceTarget(ticket.departmentId);
-    const nextReminderAt = new Date(now.getTime() + target.reminderIntervalMinutes * 60_000);
+    const nextReminderAt = new Date(
+      now.getTime() + target.reminderIntervalMinutes * 60_000,
+    );
     await tx.ticket.update({
       where: { id: ticketId },
       data: {
-        status: 'ACKNOWLEDGED',
+        status: "ACKNOWLEDGED",
         firstResponseAt: ticket.firstResponseAt ?? now,
         lastMeaningfulStaffActionAt: now,
         remindersSentInCycle: 0,
         // Untouched-ticket reminders stop once the ticket is acknowledged; the
         // ticket stays monitored by the next-action and service-target timers.
-        reminderKind: 'NEXT_ACTION',
+        reminderKind: "NEXT_ACTION",
         nextReminderAt,
       },
     });
 
-    await scheduleReminderJob(tx, ticketId, 'NEXT_ACTION', nextReminderAt);
+    await scheduleReminderJob(tx, ticketId, "NEXT_ACTION", nextReminderAt);
 
     await writeHistory(tx, {
       ticketId,
       actorId: auth.userId,
-      actionType: 'STATUS_CHANGED',
+      actionType: "STATUS_CHANGED",
       previousValue: ticket.status,
-      newValue: 'ACKNOWLEDGED',
-      reason: 'Report acknowledged by the responsible officer.',
+      newValue: "ACKNOWLEDGED",
+      reason: "Report acknowledged by the responsible officer.",
     });
 
-    const payload = await buildPayloadContext(tx, { ...ticket, status: 'ACKNOWLEDGED' });
+    const payload = await buildPayloadContext(tx, {
+      ...ticket,
+      status: "ACKNOWLEDGED",
+    });
     await queueNotification(
       {
         recipientId: ticket.studentId,
         ticketId,
-        type: 'TICKET_ACKNOWLEDGED',
+        type: "TICKET_ACKNOWLEDGED",
         idempotencyKey: `ticket-ack:${ticketId}`,
         payload: { ...payload, actorName: auth.fullName },
       },
@@ -1280,18 +1468,20 @@ export async function changeStatus(
 ) {
   const ticket = await loadTicketForAction(ticketId);
   if (!policy.canChangeStatus(auth, ticket)) {
-    throw forbidden('You cannot change the status of this ticket.');
+    throw forbidden("You cannot change the status of this ticket.");
   }
   if (ticket.status === nextStatus) {
-    throw conflict('The ticket already has that status.');
+    throw conflict("The ticket already has that status.");
   }
   if (!canTransition(ticket.status, nextStatus)) {
     throw invalidTransition(
       `A ticket cannot move from "${STATUS_LABELS[ticket.status]}" to "${STATUS_LABELS[nextStatus]}".`,
     );
   }
-  if (nextStatus === 'RESOLVED') {
-    throw badRequest('Use the resolve action so a resolution summary is recorded.');
+  if (nextStatus === "RESOLVED") {
+    throw badRequest(
+      "Use the resolve action so a resolution summary is recorded.",
+    );
   }
 
   const now = clock.now();
@@ -1299,21 +1489,24 @@ export async function changeStatus(
     const target = await getServiceTarget(ticket.departmentId);
     const data: Prisma.TicketUpdateInput = { status: nextStatus };
 
-    if (nextStatus === 'AWAITING_STUDENT') {
+    if (nextStatus === "AWAITING_STUDENT") {
       data.reminderKind = null;
       data.nextReminderAt = null;
       data.lastStaffReplyAt = now;
-    } else if (nextStatus === 'IN_PROGRESS' || nextStatus === 'AWAITING_EXTERNAL') {
+    } else if (
+      nextStatus === "IN_PROGRESS" ||
+      nextStatus === "AWAITING_EXTERNAL"
+    ) {
       const nextReminderAt = ticket.assignedToId
         ? new Date(now.getTime() + target.reminderIntervalMinutes * 60_000)
         : null;
       data.lastMeaningfulStaffActionAt = now;
       data.remindersSentInCycle = 0;
-      data.reminderKind = nextReminderAt ? 'NEXT_ACTION' : null;
+      data.reminderKind = nextReminderAt ? "NEXT_ACTION" : null;
       data.nextReminderAt = nextReminderAt;
       if (!ticket.firstResponseAt) data.firstResponseAt = now;
       if (nextReminderAt) {
-        await scheduleReminderJob(tx, ticketId, 'NEXT_ACTION', nextReminderAt);
+        await scheduleReminderJob(tx, ticketId, "NEXT_ACTION", nextReminderAt);
       }
     }
 
@@ -1322,20 +1515,23 @@ export async function changeStatus(
     const history = await writeHistory(tx, {
       ticketId,
       actorId: auth.userId,
-      actionType: 'STATUS_CHANGED',
+      actionType: "STATUS_CHANGED",
       previousValue: ticket.status,
       newValue: nextStatus,
       reason: note ?? null,
     });
 
-    const payload = await buildPayloadContext(tx, { ...ticket, status: nextStatus });
+    const payload = await buildPayloadContext(tx, {
+      ...ticket,
+      status: nextStatus,
+    });
 
-    if (nextStatus === 'AWAITING_STUDENT') {
+    if (nextStatus === "AWAITING_STUDENT") {
       await queueNotification(
         {
           recipientId: ticket.studentId,
           ticketId,
-          type: 'TICKET_INFO_REQUESTED',
+          type: "TICKET_INFO_REQUESTED",
           idempotencyKey: `ticket-info:${history.id}`,
           payload: { ...payload, note: note ?? undefined },
         },
@@ -1346,7 +1542,7 @@ export async function changeStatus(
         {
           recipientId: ticket.studentId,
           ticketId,
-          type: 'TICKET_STATUS_CHANGED',
+          type: "TICKET_STATUS_CHANGED",
           idempotencyKey: `ticket-status:${history.id}`,
           payload: { ...payload, note: note ?? undefined },
         },
@@ -1359,7 +1555,7 @@ export async function changeStatus(
         {
           recipientId: ticket.assignedToId,
           ticketId,
-          type: 'STAFF_TICKET_QUEUED',
+          type: "STAFF_TICKET_QUEUED",
           idempotencyKey: `staff-status:${history.id}`,
           payload: { ...payload, note: note ?? undefined },
         },
@@ -1378,15 +1574,16 @@ export async function assignTicket(
   reason?: string,
 ) {
   const ticket = await loadTicketForAction(ticketId);
-  const isReassignment = ticket.assignedToId !== null && ticket.assignedToId !== assignedToId;
+  const isReassignment =
+    ticket.assignedToId !== null && ticket.assignedToId !== assignedToId;
   const allowed = isReassignment
     ? policy.canReassign(auth, ticket)
     : policy.canAssign(auth, ticket, assignedToId);
   if (!allowed) {
-    throw forbidden('You are not authorised to assign this ticket.');
+    throw forbidden("You are not authorised to assign this ticket.");
   }
   if (isInactiveStatus(ticket.status)) {
-    throw conflict('A closed ticket cannot be assigned.');
+    throw conflict("A closed ticket cannot be assigned.");
   }
 
   if (assignedToId) {
@@ -1395,12 +1592,14 @@ export async function assignTicket(
         userId: assignedToId,
         departmentId: ticket.departmentId,
         isActive: true,
-        user: { accountStatus: 'ACTIVE' },
+        user: { accountStatus: "ACTIVE" },
       },
       select: { id: true },
     });
     if (!membership) {
-      throw badRequest('The selected officer is not an active member of this department.');
+      throw badRequest(
+        "The selected officer is not an active member of this department.",
+      );
     }
   }
 
@@ -1412,20 +1611,23 @@ export async function assignTicket(
       assignedToId,
       assignedAt: assignedToId ? now : null,
       status: assignedToId
-        ? ticket.status === 'AWAITING_ASSIGNMENT'
-          ? 'ASSIGNED'
+        ? ticket.status === "AWAITING_ASSIGNMENT"
+          ? "ASSIGNED"
           : ticket.status
-        : 'AWAITING_ASSIGNMENT',
+        : "AWAITING_ASSIGNMENT",
       lastMeaningfulStaffActionAt: now,
       remindersSentInCycle: 0,
       reminderCycleStartedAt: assignedToId ? now : null,
-      reminderKind: assignedToId ? 'UNTOUCHED' : null,
+      reminderKind: assignedToId ? "UNTOUCHED" : null,
       nextReminderAt: assignedToId
         ? new Date(now.getTime() + target.reminderIntervalMinutes * 60_000)
         : null,
     };
 
-    if (assignedToId && (!ticket.firstResponseDueAt || !ticket.resolutionDueAt)) {
+    if (
+      assignedToId &&
+      (!ticket.firstResponseDueAt || !ticket.resolutionDueAt)
+    ) {
       const deadlines = await computeDeadlines(ticket.departmentId, now);
       data.firstResponseDueAt = deadlines.firstResponseDueAt;
       data.resolutionDueAt = deadlines.resolutionDueAt;
@@ -1436,7 +1638,7 @@ export async function assignTicket(
     const history = await writeHistory(tx, {
       ticketId,
       actorId: auth.userId,
-      actionType: isReassignment ? 'REASSIGNED' : 'ASSIGNED',
+      actionType: isReassignment ? "REASSIGNED" : "ASSIGNED",
       previousValue: ticket.assignedToId,
       newValue: assignedToId,
       reason: reason ?? null,
@@ -1449,9 +1651,14 @@ export async function assignTicket(
         {
           recipientId: assignedToId,
           ticketId,
-          type: isReassignment ? 'STAFF_TICKET_REASSIGNED' : 'STAFF_TICKET_ASSIGNED',
+          type: isReassignment
+            ? "STAFF_TICKET_REASSIGNED"
+            : "STAFF_TICKET_ASSIGNED",
           idempotencyKey: `staff-assign:${history.id}`,
-          payload: { ...payload, nextAction: 'Acknowledge the report to stop reminders.' },
+          payload: {
+            ...payload,
+            nextAction: "Acknowledge the report to stop reminders.",
+          },
         },
         tx,
       );
@@ -1459,7 +1666,7 @@ export async function assignTicket(
         {
           recipientId: ticket.studentId,
           ticketId,
-          type: isReassignment ? 'TICKET_REASSIGNED' : 'TICKET_ASSIGNED',
+          type: isReassignment ? "TICKET_REASSIGNED" : "TICKET_ASSIGNED",
           idempotencyKey: `ticket-assign:${history.id}`,
           payload: { ...payload, note: reason ?? undefined },
         },
@@ -1468,16 +1675,21 @@ export async function assignTicket(
 
       // Schedule the reminder for the new owner; the previous owner's cycle
       // stops because the ticket now has a new next-reminder deadline.
-      const nextReminderAt = new Date(now.getTime() + target.reminderIntervalMinutes * 60_000);
-      await scheduleReminderJob(tx, ticketId, 'UNTOUCHED', nextReminderAt);
+      const nextReminderAt = new Date(
+        now.getTime() + target.reminderIntervalMinutes * 60_000,
+      );
+      await scheduleReminderJob(tx, ticketId, "UNTOUCHED", nextReminderAt);
     } else {
       await queueNotification(
         {
           recipientId: ticket.studentId,
           ticketId,
-          type: 'TICKET_REASSIGNED',
+          type: "TICKET_REASSIGNED",
           idempotencyKey: `ticket-unassign:${history.id}`,
-          payload: { ...payload, note: 'The ticket was returned to the department queue.' },
+          payload: {
+            ...payload,
+            note: "The ticket was returned to the department queue.",
+          },
         },
         tx,
       );
@@ -1495,18 +1707,20 @@ export async function resolveTicket(
 ) {
   const ticket = await loadTicketForAction(ticketId);
   if (!policy.canResolve(auth, ticket)) {
-    throw forbidden('You cannot resolve this ticket.');
+    throw forbidden("You cannot resolve this ticket.");
   }
-  if (ticket.status === 'RESOLVED' || ticket.status === 'CLOSED') {
-    throw conflict('This ticket is already resolved.');
+  if (ticket.status === "RESOLVED" || ticket.status === "CLOSED") {
+    throw conflict("This ticket is already resolved.");
   }
-  if (!canTransition(ticket.status, 'RESOLVED')) {
+  if (!canTransition(ticket.status, "RESOLVED")) {
     throw invalidTransition(
       `A ticket in status "${STATUS_LABELS[ticket.status]}" cannot be resolved directly.`,
     );
   }
   if (resolutionSummary.trim().length < 10) {
-    throw badRequest('A resolution summary of at least 10 characters is required.');
+    throw badRequest(
+      "A resolution summary of at least 10 characters is required.",
+    );
   }
 
   const now = clock.now();
@@ -1514,7 +1728,7 @@ export async function resolveTicket(
     await tx.ticket.update({
       where: { id: ticketId },
       data: {
-        status: 'RESOLVED',
+        status: "RESOLVED",
         resolutionSummary,
         resolvedAt: now,
         firstResponseAt: ticket.firstResponseAt ?? now,
@@ -1528,18 +1742,21 @@ export async function resolveTicket(
     const history = await writeHistory(tx, {
       ticketId,
       actorId: auth.userId,
-      actionType: 'RESOLVED',
+      actionType: "RESOLVED",
       previousValue: ticket.status,
-      newValue: 'RESOLVED',
+      newValue: "RESOLVED",
       reason: resolutionSummary,
     });
 
-    const payload = await buildPayloadContext(tx, { ...ticket, status: 'RESOLVED' });
+    const payload = await buildPayloadContext(tx, {
+      ...ticket,
+      status: "RESOLVED",
+    });
     await queueNotification(
       {
         recipientId: ticket.studentId,
         ticketId,
-        type: 'TICKET_RESOLVED',
+        type: "TICKET_RESOLVED",
         idempotencyKey: `ticket-resolved:${history.id}`,
         payload: { ...payload, note: resolutionSummary },
       },
@@ -1549,7 +1766,7 @@ export async function resolveTicket(
       {
         recipientId: ticket.studentId,
         ticketId,
-        type: 'FEEDBACK_REQUESTED',
+        type: "FEEDBACK_REQUESTED",
         idempotencyKey: `feedback-request:${history.id}`,
         payload,
       },
@@ -1561,36 +1778,50 @@ export async function resolveTicket(
 }
 
 /** Closes a resolved ticket (student confirmation or administrative closure). */
-export async function closeTicket(auth: AuthContext, ticketId: string, reason?: string) {
+export async function closeTicket(
+  auth: AuthContext,
+  ticketId: string,
+  reason?: string,
+) {
   const ticket = await loadTicketForAction(ticketId);
   const isOwner = policy.isOwner(auth, ticket);
   if (!isOwner && !policy.isGlobalAdmin(auth)) {
-    throw forbidden('Only the reporting student or an administrator can close this ticket.');
+    throw forbidden(
+      "Only the reporting student or an administrator can close this ticket.",
+    );
   }
-  if (ticket.status !== 'RESOLVED') {
-    throw invalidTransition('Only a resolved ticket can be closed.');
+  if (ticket.status !== "RESOLVED") {
+    throw invalidTransition("Only a resolved ticket can be closed.");
   }
 
   const now = clock.now();
   await prisma.$transaction(async (tx) => {
     await tx.ticket.update({
       where: { id: ticketId },
-      data: { status: 'CLOSED', closedAt: now, reminderKind: null, nextReminderAt: null },
+      data: {
+        status: "CLOSED",
+        closedAt: now,
+        reminderKind: null,
+        nextReminderAt: null,
+      },
     });
     const history = await writeHistory(tx, {
       ticketId,
       actorId: auth.userId,
-      actionType: 'CLOSED',
+      actionType: "CLOSED",
       previousValue: ticket.status,
-      newValue: 'CLOSED',
-      reason: reason ?? 'Confirmed by the reporting student.',
+      newValue: "CLOSED",
+      reason: reason ?? "Confirmed by the reporting student.",
     });
-    const payload = await buildPayloadContext(tx, { ...ticket, status: 'CLOSED' });
+    const payload = await buildPayloadContext(tx, {
+      ...ticket,
+      status: "CLOSED",
+    });
     await queueNotification(
       {
         recipientId: ticket.studentId,
         ticketId,
-        type: 'TICKET_CLOSED',
+        type: "TICKET_CLOSED",
         idempotencyKey: `ticket-closed:${history.id}`,
         payload,
       },
@@ -1602,16 +1833,22 @@ export async function closeTicket(auth: AuthContext, ticketId: string, reason?: 
 }
 
 /** Reopens a resolved ticket with a new action deadline. */
-export async function reopenTicket(auth: AuthContext, ticketId: string, reason: string) {
+export async function reopenTicket(
+  auth: AuthContext,
+  ticketId: string,
+  reason: string,
+) {
   const ticket = await loadTicketForAction(ticketId);
   if (!policy.canReopen(auth, ticket)) {
-    throw forbidden('You cannot reopen this ticket.');
+    throw forbidden("You cannot reopen this ticket.");
   }
   const isOwner = policy.isOwner(auth, ticket);
   if (isOwner && !policy.studentMayReopen(ticket)) {
-    throw invalidTransition('A student can only reopen a ticket that has been resolved.');
+    throw invalidTransition(
+      "A student can only reopen a ticket that has been resolved.",
+    );
   }
-  if (!isOwner && !canTransition(ticket.status, 'REOPENED')) {
+  if (!isOwner && !canTransition(ticket.status, "REOPENED")) {
     throw invalidTransition(
       `A ticket in status "${STATUS_LABELS[ticket.status]}" cannot be reopened.`,
     );
@@ -1625,7 +1862,7 @@ export async function reopenTicket(auth: AuthContext, ticketId: string, reason: 
     await tx.ticket.update({
       where: { id: ticketId },
       data: {
-        status: 'REOPENED',
+        status: "REOPENED",
         reopenedCount: { increment: 1 },
         resolvedAt: null,
         closedAt: null,
@@ -1637,7 +1874,7 @@ export async function reopenTicket(auth: AuthContext, ticketId: string, reason: 
         firstResponseDueAt: deadlines.firstResponseDueAt,
         resolutionDueAt: deadlines.resolutionDueAt,
         reminderCycleStartedAt: now,
-        reminderKind: ticket.assignedToId ? 'UNTOUCHED' : null,
+        reminderKind: ticket.assignedToId ? "UNTOUCHED" : null,
         nextReminderAt: ticket.assignedToId
           ? new Date(now.getTime() + target.reminderIntervalMinutes * 60_000)
           : null,
@@ -1648,18 +1885,21 @@ export async function reopenTicket(auth: AuthContext, ticketId: string, reason: 
     const history = await writeHistory(tx, {
       ticketId,
       actorId: auth.userId,
-      actionType: 'REOPENED',
+      actionType: "REOPENED",
       previousValue: ticket.status,
-      newValue: 'REOPENED',
+      newValue: "REOPENED",
       reason,
     });
 
-    const payload = await buildPayloadContext(tx, { ...ticket, status: 'REOPENED' });
+    const payload = await buildPayloadContext(tx, {
+      ...ticket,
+      status: "REOPENED",
+    });
     await queueNotification(
       {
         recipientId: ticket.studentId,
         ticketId,
-        type: 'TICKET_REOPENED',
+        type: "TICKET_REOPENED",
         idempotencyKey: `ticket-reopened:${history.id}`,
         payload: { ...payload, note: reason },
       },
@@ -1670,7 +1910,7 @@ export async function reopenTicket(auth: AuthContext, ticketId: string, reason: 
         {
           recipientId: ticket.assignedToId,
           ticketId,
-          type: 'STAFF_TICKET_QUEUED',
+          type: "STAFF_TICKET_QUEUED",
           idempotencyKey: `staff-reopened:${history.id}`,
           payload: { ...payload, note: reason },
         },
@@ -1678,19 +1918,24 @@ export async function reopenTicket(auth: AuthContext, ticketId: string, reason: 
       );
     }
 
-    const reopenReminderAt = new Date(now.getTime() + target.reminderIntervalMinutes * 60_000);
-    await scheduleReminderJob(tx, ticketId, 'UNTOUCHED', reopenReminderAt);
+    const reopenReminderAt = new Date(
+      now.getTime() + target.reminderIntervalMinutes * 60_000,
+    );
+    await scheduleReminderJob(tx, ticketId, "UNTOUCHED", reopenReminderAt);
     await tx.job.create({
       data: {
-        type: 'SLA_FIRST_RESPONSE',
-        payload: { ticketId, dueAt: deadlines.firstResponseDueAt.toISOString() },
+        type: "SLA_FIRST_RESPONSE",
+        payload: {
+          ticketId,
+          dueAt: deadlines.firstResponseDueAt.toISOString(),
+        },
         dedupeKey: `sla-first-response:${ticketId}:${history.id}`,
         runAt: deadlines.firstResponseDueAt,
       },
     });
     await tx.job.create({
       data: {
-        type: 'SLA_RESOLUTION',
+        type: "SLA_RESOLUTION",
         payload: { ticketId, dueAt: deadlines.resolutionDueAt.toISOString() },
         dedupeKey: `sla-resolution:${ticketId}:${history.id}`,
         runAt: deadlines.resolutionDueAt,
@@ -1702,13 +1947,17 @@ export async function reopenTicket(auth: AuthContext, ticketId: string, reason: 
 }
 
 /** Withdraws a ticket. The action is recorded in the history. */
-export async function withdrawTicket(auth: AuthContext, ticketId: string, reason?: string) {
+export async function withdrawTicket(
+  auth: AuthContext,
+  ticketId: string,
+  reason?: string,
+) {
   const ticket = await loadTicketForAction(ticketId);
   if (!policy.canWithdraw(auth, ticket)) {
-    throw forbidden('This ticket cannot be withdrawn at its current stage.');
+    throw forbidden("This ticket cannot be withdrawn at its current stage.");
   }
-  if (!canTransition(ticket.status, 'WITHDRAWN')) {
-    throw invalidTransition('This ticket can no longer be withdrawn.');
+  if (!canTransition(ticket.status, "WITHDRAWN")) {
+    throw invalidTransition("This ticket can no longer be withdrawn.");
   }
 
   const now = clock.now();
@@ -1716,7 +1965,7 @@ export async function withdrawTicket(auth: AuthContext, ticketId: string, reason
     await tx.ticket.update({
       where: { id: ticketId },
       data: {
-        status: 'WITHDRAWN',
+        status: "WITHDRAWN",
         withdrawnAt: now,
         reminderKind: null,
         nextReminderAt: null,
@@ -1725,17 +1974,20 @@ export async function withdrawTicket(auth: AuthContext, ticketId: string, reason
     const history = await writeHistory(tx, {
       ticketId,
       actorId: auth.userId,
-      actionType: 'WITHDRAWN',
+      actionType: "WITHDRAWN",
       previousValue: ticket.status,
-      newValue: 'WITHDRAWN',
-      reason: reason ?? 'Withdrawn by the reporting student.',
+      newValue: "WITHDRAWN",
+      reason: reason ?? "Withdrawn by the reporting student.",
     });
-    const payload = await buildPayloadContext(tx, { ...ticket, status: 'WITHDRAWN' });
+    const payload = await buildPayloadContext(tx, {
+      ...ticket,
+      status: "WITHDRAWN",
+    });
     await queueNotification(
       {
         recipientId: ticket.studentId,
         ticketId,
-        type: 'TICKET_WITHDRAWN',
+        type: "TICKET_WITHDRAWN",
         idempotencyKey: `ticket-withdrawn:${history.id}`,
         payload,
       },
@@ -1755,27 +2007,35 @@ export async function escalateTicket(
 ) {
   const ticket = await loadTicketForAction(ticketId);
   if (!policy.canEscalate(auth, ticket)) {
-    throw forbidden('You cannot escalate this ticket.');
+    throw forbidden("You cannot escalate this ticket.");
   }
   if (isInactiveStatus(ticket.status)) {
-    throw conflict('A closed ticket cannot be escalated.');
+    throw conflict("A closed ticket cannot be escalated.");
   }
   const isOwner = policy.isOwner(auth, ticket);
   if (isOwner && !policy.studentMayEscalate(ticket)) {
-    throw invalidTransition('This ticket is not in a state that can be escalated.');
+    throw invalidTransition(
+      "This ticket is not in a state that can be escalated.",
+    );
   }
   if (targetUserId) {
     // A student request goes to the department's normal escalation chain;
     // only staff may direct it at a particular person.
     if (isOwner && !policy.isGlobalAdmin(auth)) {
-      throw forbidden('You cannot choose who receives an escalation request.');
+      throw forbidden("You cannot choose who receives an escalation request.");
     }
     const eligible = await prisma.departmentMembership.findFirst({
-      where: { userId: targetUserId, departmentId: ticket.departmentId, isActive: true },
+      where: {
+        userId: targetUserId,
+        departmentId: ticket.departmentId,
+        isActive: true,
+      },
       select: { userId: true },
     });
     if (!eligible) {
-      throw badRequest('The escalation target is not an active officer of this department.');
+      throw badRequest(
+        "The escalation target is not an active officer of this department.",
+      );
     }
   }
 
@@ -1789,7 +2049,7 @@ export async function escalateTicket(
         ticketId,
         level: ticket.escalationLevel + 1,
         reason,
-        source: isOwner ? 'STUDENT' : 'MANUAL',
+        source: isOwner ? "STUDENT" : "MANUAL",
         fromUserId: auth.userId,
         toUserId: targets[0] ?? null,
         notifiedAt: now,
@@ -1800,15 +2060,15 @@ export async function escalateTicket(
       escalatedAt: now,
       escalationLevel: ticket.escalationLevel + 1,
     };
-    if (canTransition(ticket.status, 'ESCALATED')) {
-      data.status = 'ESCALATED';
+    if (canTransition(ticket.status, "ESCALATED")) {
+      data.status = "ESCALATED";
     }
     await tx.ticket.update({ where: { id: ticketId }, data });
 
     const history = await writeHistory(tx, {
       ticketId,
       actorId: auth.userId,
-      actionType: 'ESCALATED',
+      actionType: "ESCALATED",
       previousValue: ticket.status,
       newValue: data.status?.toString() ?? ticket.status,
       reason,
@@ -1820,9 +2080,13 @@ export async function escalateTicket(
         {
           recipientId: target,
           ticketId,
-          type: 'STAFF_TICKET_ESCALATED',
+          type: "STAFF_TICKET_ESCALATED",
           idempotencyKey: `staff-escalated:${escalation.id}:${target}`,
-          payload: { ...payload, note: reason, escalationLevel: ticket.escalationLevel + 1 },
+          payload: {
+            ...payload,
+            note: reason,
+            escalationLevel: ticket.escalationLevel + 1,
+          },
         },
         tx,
       );
@@ -1832,7 +2096,7 @@ export async function escalateTicket(
       {
         recipientId: ticket.studentId,
         ticketId,
-        type: 'TICKET_ESCALATED',
+        type: "TICKET_ESCALATED",
         idempotencyKey: `ticket-escalated:${history.id}`,
         payload: { ...payload, note: reason },
       },
@@ -1851,26 +2115,56 @@ export async function submitFeedback(
 ) {
   const ticket = await loadTicketForAction(ticketId);
   if (!policy.canGiveFeedback(auth, ticket)) {
-    throw forbidden('Feedback can only be given on your own resolved ticket.');
+    throw forbidden("Feedback can only be given on your own resolved ticket.");
   }
 
-  const existing = await prisma.studentFeedback.findUnique({ where: { ticketId } });
-  if (existing) throw conflict('Feedback has already been recorded for this ticket.');
-
-  const feedback = await prisma.studentFeedback.create({
-    data: { ticketId, studentId: auth.userId, rating, comment: comment ?? null },
+  const existing = await prisma.studentFeedback.findUnique({
+    where: { ticketId },
   });
-  await writeHistory(prisma, {
-    ticketId,
-    actorId: auth.userId,
-    actionType: 'FEEDBACK_ADDED',
-    newValue: String(rating),
-  });
+  if (existing)
+    throw conflict("Feedback has already been recorded for this ticket.");
 
-  return feedback;
+  return prisma.$transaction(async (tx) => {
+    const feedback = await tx.studentFeedback.create({
+      data: {
+        ticketId,
+        studentId: auth.userId,
+        rating,
+        comment: comment ?? null,
+      },
+    });
+    await writeHistory(tx, {
+      ticketId,
+      actorId: auth.userId,
+      actionType: "FEEDBACK_ADDED",
+      newValue: String(rating),
+    });
+
+    // The officer who handled the report learns that the student rated the
+    // resolution. The comment is deliberately not included: staff emails never
+    // carry student-authored content (PRD §9.4, §19).
+    if (ticket.assignedToId && ticket.assignedToId !== auth.userId) {
+      const payload = await buildPayloadContext(tx, ticket);
+      await queueNotification(
+        {
+          recipientId: ticket.assignedToId,
+          ticketId,
+          type: "FEEDBACK_RECEIVED",
+          idempotencyKey: `feedback-received:${ticketId}`,
+          payload: { ...payload, detail: `Rated ${rating} out of 5.` },
+        },
+        tx,
+      );
+    }
+
+    return feedback;
+  });
 }
 
-async function findEscalationRecipients(departmentId: string): Promise<string[]> {
-  const { findEscalationRecipients: find } = await import('../reminders/service-target.service');
+async function findEscalationRecipients(
+  departmentId: string,
+): Promise<string[]> {
+  const { findEscalationRecipients: find } =
+    await import("../reminders/service-target.service");
   return find(departmentId);
 }
