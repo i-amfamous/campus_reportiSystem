@@ -180,6 +180,69 @@ session cookie for every request and no CORS configuration is required. If
 they are on different origins, `CORS_ORIGINS` must list the web origin
 exactly.
 
+### 3.5 Render (free-tier demo)
+
+The demo deployment lives in the Render workspace **Famous Tech**, project
+**Campus Resolve**, environment **Production** (`evm-dcg61tu1egvs73fg2io0`).
+It was created with the Render CLI (`render postgres create`,
+`render services create`) and is mirrored by [`render.yaml`](../render.yaml).
+
+| Resource              | Type                | Plan | URL / address                                   |
+| --------------------- | ------------------- | ---- | ----------------------------------------------- |
+| `campus-resolve-web`  | web service (Docker) | free | https://campus-resolve-web.onrender.com          |
+| `campus-resolve-api`  | web service (Node)   | free | https://campus-resolve-api-30mh.onrender.com     |
+| `campus-resolve-db`   | Render Postgres 16   | free | internal host `dpg-dcg9jpq9lscs73c291k0-a`       |
+
+**One origin.** The browser only talks to `campus-resolve-web`. Its nginx
+image serves the Vite build and proxies `/api/` to the API with
+`API_PROXY_URL`, so the session and CSRF cookies stay on one origin. The nginx
+config is a template (`apps/web/nginx.conf`): the image defaults
+`API_PROXY_URL` to `http://api:4000` for Docker Compose, and Render overrides
+it with the API's public origin because free instances cannot receive private
+network traffic. Both services run in Frankfurt, next to the database.
+
+**Migrations and seed.** Free plans cannot use a pre-deploy command, so the
+API start command runs, in order:
+
+```bash
+npx --no-install prisma migrate deploy --schema apps/api/prisma/schema.prisma
+node apps/api/dist/seed.js
+node apps/api/dist/server.js
+```
+
+The seed is idempotent and never resets an existing administrator password, so
+running it at every boot is safe.
+
+**Operating it.**
+
+```bash
+render deploys create srv-dcg9k8ec6qcc73e5rs20    # API
+render deploys create srv-dcg9khi9lscs73c2b370    # web
+render logs -r srv-dcg9k8ec6qcc73e5rs20
+```
+
+Environment variables can be changed in the dashboard, or with the Render API
+(`PUT /v1/services/{id}/env-vars`); `render services update` does not expose
+them. Pushes to `main` auto-deploy both services.
+
+**Free-tier limitations.**
+
+- The background worker is not deployed, so reminders, SLA escalation and
+  email delivery do not run. `EMAIL_PROVIDER=console` records messages instead
+  of sending them.
+- No persistent disk: uploaded attachments and backup archives live on the
+  ephemeral filesystem and disappear on redeploy or restart.
+- Both services sleep after 15 minutes of inactivity; the first request
+  afterwards takes up to a minute.
+- Render free Postgres expires 30 days after creation (this instance:
+  2027-01-14). Download a backup or upgrade before then.
+
+To make it production-grade, add the `campus-resolve-worker` service and a
+1 GB disk mounted at `/var/lib/campus-resolve/attachments` (see the commented
+block in `render.yaml`), set `STORAGE_DIR` to that mount path, move the
+database to a paid plan, and switch `EMAIL_PROVIDER` to `resend` or `brevo`
+with a verified sending domain.
+
 ---
 
 ## 4. The background worker

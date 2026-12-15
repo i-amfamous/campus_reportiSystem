@@ -1,0 +1,124 @@
+# ---------------------------------------------------------------------------
+# Campus Resolve on Render — free-tier demo topology
+#
+# The live deployment in the "Campus Resolve" project (workspace: Famous Tech)
+# was created with the Render CLI:
+#
+#   render postgres create --project "Campus Resolve" --plan free ...
+#   render services create --environment-id <Campus Resolve / Production> ...
+#
+# This file mirrors that topology so it can be recreated or reviewed as
+# infrastructure as code. It is not currently linked to a Blueprint; a Blueprint
+# sync would adopt the existing services only with
+# `render ea blueprints create --existing-resources adopt`.
+#
+# Free instances cannot run the background worker, cannot attach a persistent
+# disk, and sleep after 15 minutes of inactivity. See docs/operations.md §3.5.
+# ---------------------------------------------------------------------------
+
+databases:
+  - name: campus-resolve-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: '16'
+    databaseName: campus_resolve_db
+    user: campus_resolve_db_user
+
+services:
+  # Public entry point: serves the built web client and proxies /api to the API
+  # service, so the browser sees one origin and the session/CSRF cookies work.
+  - type: web
+    name: campus-resolve-web
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./apps/web/Dockerfile
+    dockerContext: .
+    healthCheckPath: /
+    envVars:
+      - key: PORT
+        value: 80
+      - key: API_PROXY_URL
+        value: https://campus-resolve-api-30mh.onrender.com
+      - key: VITE_GOOGLE_CLIENT_ID
+        sync: false
+
+  - type: web
+    name: campus-resolve-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    healthCheckPath: /healthz
+    buildCommand: npm ci --include=dev && npx prisma generate --schema apps/api/prisma/schema.prisma && npm run build --workspace @campus-resolve/api
+    # Free plans cannot use a pre-deploy command, so the migrations and the
+    # idempotent seed run at boot instead.
+    startCommand: sh -c 'npx --no-install prisma migrate deploy --schema apps/api/prisma/schema.prisma && node apps/api/dist/seed.js && node apps/api/dist/server.js'
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: campus-resolve-db
+          property: connectionString
+      - key: APP_URL
+        value: https://campus-resolve-web.onrender.com
+      - key: API_URL
+        value: https://campus-resolve-web.onrender.com
+      - key: CORS_ORIGINS
+        value: https://campus-resolve-web.onrender.com
+      - key: TRUST_PROXY
+        value: 'true'
+      - key: COOKIE_SECURE
+        value: 'true'
+      - key: LOG_LEVEL
+        value: info
+      - key: SESSION_SECRET
+        sync: false
+      - key: INSTITUTION_NAME
+        value: Ghana Communication Technology University
+      - key: INSTITUTION_EMAIL_DOMAINS
+        value: live.gctu.edu.gh
+      - key: SUPPORT_EMAIL
+        value: support@campusresolve.edu.gh
+      - key: EMAIL_PROVIDER
+        value: console
+      - key: EMAIL_FROM_NAME
+        value: Campus Resolve
+      - key: EMAIL_FROM_ADDRESS
+        value: no-reply@campusresolve.edu.gh
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: BOOTSTRAP_ADMIN_EMAIL
+        sync: false
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+      - key: BOOTSTRAP_ADMIN_NAME
+        value: Platform Super Administrator
+
+  # -------------------------------------------------------------------------
+  # Reminders, escalation and email delivery need the worker. Background
+  # workers start on the paid "starter" plan, so the free-tier deployment
+  # leaves it out. Uncomment after upgrading the workspace (and give the API a
+  # persistent disk if attachments must survive deploys).
+  # -------------------------------------------------------------------------
+  # - type: worker
+  #   name: campus-resolve-worker
+  #   runtime: node
+  #   plan: starter
+  #   region: frankfurt
+  #   branch: main
+  #   buildCommand: npm ci --include=dev && npx prisma generate --schema apps/api/prisma/schema.prisma && npm run build --workspace @campus-resolve/api
+  #   startCommand: node apps/api/dist/jobs/worker-entry.js
+  #   envVars:
+  #     - key: NODE_ENV
+  #       value: production
+  #     - key: DATABASE_URL
+  #       fromDatabase:
+  #         name: campus-resolve-db
+  #         property: connectionString
+  #     - key: APP_URL
+  #       value: https://campus-resolve-web.onrender.com
+  #     - key: SESSION_SECRET
+  #       sync: false
