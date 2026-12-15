@@ -84,10 +84,18 @@ BOOTSTRAP_ADMIN_PASSWORD=<unique strong password>
 ```
 
 To enable the **Continue with Google** button, create an OAuth 2.0 Client ID
-of type **Web application** in Google Cloud Console. Add the production site
-origin (for example, `https://reports.your-campus.edu.gh`) to its Authorized
-JavaScript origins. Set that same client ID as both `GOOGLE_CLIENT_ID` for the
-API and `VITE_GOOGLE_CLIENT_ID` for the web build. Rebuild/redeploy the web
+of type **Web application** in Google Cloud Console. Add the authorized
+origins (exact strings, no trailing slash) to its Authorized JavaScript
+origins:
+
+```dotenv
+http://localhost:5173
+http://localhost:8080
+https://campus-resolve-web.onrender.com
+```
+
+Set that same client ID as both `GOOGLE_CLIENT_ID` for the API and
+`VITE_GOOGLE_CLIENT_ID` for the web build. Rebuild/redeploy the web
 image after changing the `VITE_` value. No client secret belongs in the browser.
 Google sign-in does not grant roles. An email that has no Campus
 Resolve account yet creates a student account, and the new user receives a
