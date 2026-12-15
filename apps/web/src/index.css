@@ -58,8 +58,14 @@
 }
 
 @keyframes otp-digit-enter {
-  from { opacity: 0; transform: translateY(10px) scale(0.94); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .auth-otp-group .otp-digit {
@@ -75,7 +81,11 @@
   font-weight: 650;
   box-shadow: 0 2px 5px rgb(15 23 42 / 5%);
   animation: otp-digit-enter 420ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
-  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    box-shadow 140ms ease,
+    transform 140ms ease;
 }
 
 .auth-otp-group .otp-digit:focus {
@@ -109,8 +119,27 @@
   background: rgb(30 58 138 / 25%);
 }
 
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.5s ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-otp-shake {
+    animation: none;
+  }
+
+  .animate-fade-in {
     animation: none;
   }
 
@@ -138,16 +167,42 @@
     linear-gradient(to right, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(15, 23, 42, 0.045) 1px, transparent 1px);
   background-size: 56px 56px;
-  -webkit-mask-image: radial-gradient(ellipse 78% 62% at 50% 6%, black 32%, transparent 78%);
-  mask-image: radial-gradient(ellipse 78% 62% at 50% 6%, black 32%, transparent 78%);
+  -webkit-mask-image: radial-gradient(
+    ellipse 78% 62% at 50% 6%,
+    black 32%,
+    transparent 78%
+  );
+  mask-image: radial-gradient(
+    ellipse 78% 62% at 50% 6%,
+    black 32%,
+    transparent 78%
+  );
 }
 
 .auth-art {
   background-image:
-    radial-gradient(ellipse at 78% 22%, rgba(105, 181, 205, 0.23), transparent 32%),
-    radial-gradient(ellipse at 8% 88%, rgba(47, 99, 192, 0.28), transparent 38%),
-    linear-gradient(135deg, transparent 42%, rgba(255, 255, 255, 0.035) 42.2%, transparent 42.5%),
-    linear-gradient(45deg, transparent 64%, rgba(255, 255, 255, 0.035) 64.2%, transparent 64.5%);
+    radial-gradient(
+      ellipse at 78% 22%,
+      rgba(105, 181, 205, 0.23),
+      transparent 32%
+    ),
+    radial-gradient(
+      ellipse at 8% 88%,
+      rgba(47, 99, 192, 0.28),
+      transparent 38%
+    ),
+    linear-gradient(
+      135deg,
+      transparent 42%,
+      rgba(255, 255, 255, 0.035) 42.2%,
+      transparent 42.5%
+    ),
+    linear-gradient(
+      45deg,
+      transparent 64%,
+      rgba(255, 255, 255, 0.035) 64.2%,
+      transparent 64.5%
+    );
 }
 
 .auth-immersive label {
@@ -158,15 +213,15 @@
   color: rgb(203 213 225);
 }
 
-.auth-immersive .space-y-1\.5 > p:not([role='alert']) {
+.auth-immersive .space-y-1\.5 > p:not([role="alert"]) {
   color: rgb(100 116 139);
 }
 
-.dark .auth-immersive .space-y-1\.5 > p:not([role='alert']) {
+.dark .auth-immersive .space-y-1\.5 > p:not([role="alert"]) {
   color: rgb(148 163 184);
 }
 
-.auth-immersive main form input:not([type='checkbox']):not(.otp-digit) {
+.auth-immersive main form input:not([type="checkbox"]):not(.otp-digit) {
   min-height: 3.5rem;
   border: 1px solid rgb(203 213 225);
   border-radius: 0.875rem;
@@ -174,34 +229,48 @@
   padding-inline: 1rem;
   color: rgb(15 23 42);
   box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
-  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    background-color 140ms ease;
 }
 
-.auth-immersive main form input:not([type='checkbox']):not(.otp-digit):focus {
+.auth-immersive main form input:not([type="checkbox"]):not(.otp-digit):focus {
   border-color: rgb(64 123 217);
   background: white;
   outline: none;
   box-shadow: 0 0 0 4px rgb(64 123 217 / 14%);
 }
 
-.dark .auth-immersive main form input:not([type='checkbox']):not(.otp-digit) {
+.dark .auth-immersive main form input:not([type="checkbox"]):not(.otp-digit) {
   border-color: rgb(71 85 105);
   background: rgb(15 23 42);
   color: rgb(248 250 252);
   box-shadow: inset 0 1px 2px rgb(0 0 0 / 18%);
 }
 
-.dark .auth-immersive main form input:not([type='checkbox']):not(.otp-digit):focus {
+.dark
+  .auth-immersive
+  main
+  form
+  input:not([type="checkbox"]):not(.otp-digit):focus {
   border-color: rgb(96 165 250);
   background: rgb(15 23 42);
   box-shadow: 0 0 0 4px rgb(96 165 250 / 18%);
 }
 
-.auth-immersive main form input:not([type='checkbox']):not(.otp-digit)::placeholder {
+.auth-immersive
+  main
+  form
+  input:not([type="checkbox"]):not(.otp-digit)::placeholder {
   color: rgb(148 163 184);
 }
 
-.dark .auth-immersive main form input:not([type='checkbox']):not(.otp-digit)::placeholder {
+.dark
+  .auth-immersive
+  main
+  form
+  input:not([type="checkbox"]):not(.otp-digit)::placeholder {
   color: rgb(148 163 184);
 }
 
@@ -218,7 +287,10 @@
   font-size: 0.95rem;
   font-weight: 650;
   box-shadow: 0 10px 24px rgb(15 23 42 / 14%);
-  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+  transition:
+    transform 140ms ease,
+    box-shadow 140ms ease,
+    background-color 140ms ease;
 }
 
 .auth-immersive .auth-submit:hover:not(:disabled) {
@@ -245,7 +317,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .auth-immersive main form input:not([type='checkbox']):not(.otp-digit),
+  .auth-immersive main form input:not([type="checkbox"]):not(.otp-digit),
   .auth-immersive .auth-submit,
   .auth-immersive .auth-submit svg {
     transition: none;
@@ -259,393 +331,393 @@
 }
 
 .dark .bg-white {
-  background-color: theme('colors.slate.900');
+  background-color: theme("colors.slate.900");
 }
 
 .dark .focus\:bg-white:focus {
-  background-color: theme('colors.slate.900');
+  background-color: theme("colors.slate.900");
 }
 
 .dark .bg-slate-50 {
-  background-color: theme('colors.slate.950');
+  background-color: theme("colors.slate.950");
 }
 
 .dark .bg-slate-50\/50 {
-  background-color: theme('colors.slate.900 / 50%');
+  background-color: theme("colors.slate.900 / 50%");
 }
 
 .dark .bg-slate-50\/80 {
-  background-color: theme('colors.slate.900 / 70%');
+  background-color: theme("colors.slate.900 / 70%");
 }
 
 .dark .bg-slate-100 {
-  background-color: theme('colors.slate.800');
+  background-color: theme("colors.slate.800");
 }
 
 .dark .bg-slate-200 {
-  background-color: theme('colors.slate.700');
+  background-color: theme("colors.slate.700");
 }
 
 .dark .bg-slate-900 {
-  background-color: theme('colors.slate.800');
+  background-color: theme("colors.slate.800");
 }
 
 .dark .hover\:bg-slate-50:hover {
-  background-color: theme('colors.slate.800');
+  background-color: theme("colors.slate.800");
 }
 
 .dark .hover\:bg-slate-100:hover {
-  background-color: theme('colors.slate.800');
+  background-color: theme("colors.slate.800");
 }
 
 .dark .hover\:bg-slate-50\/70:hover {
-  background-color: theme('colors.slate.800 / 70%');
+  background-color: theme("colors.slate.800 / 70%");
 }
 
 .dark .border-slate-100 {
-  border-color: theme('colors.slate.800');
+  border-color: theme("colors.slate.800");
 }
 
 .dark .border-slate-200 {
-  border-color: theme('colors.slate.800');
+  border-color: theme("colors.slate.800");
 }
 
 .dark .border-slate-300 {
-  border-color: theme('colors.slate.700');
+  border-color: theme("colors.slate.700");
 }
 
 .dark .ring-slate-200 {
-  --tw-ring-color: theme('colors.slate.700');
+  --tw-ring-color: theme("colors.slate.700");
 }
 
 .dark .ring-slate-300 {
-  --tw-ring-color: theme('colors.slate.600');
+  --tw-ring-color: theme("colors.slate.600");
 }
 
 .dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
-  border-color: theme('colors.slate.800');
+  border-color: theme("colors.slate.800");
 }
 
 .dark .disabled\:bg-slate-50:disabled {
-  background-color: theme('colors.slate.800 / 60%');
+  background-color: theme("colors.slate.800 / 60%");
 }
 
 .dark .disabled\:bg-slate-100:disabled {
-  background-color: theme('colors.slate.800');
+  background-color: theme("colors.slate.800");
 }
 
 .dark .disabled\:border-slate-300:disabled {
-  border-color: theme('colors.slate.700');
+  border-color: theme("colors.slate.700");
 }
 
 .dark .disabled\:text-slate-400:disabled {
-  color: theme('colors.slate.500');
+  color: theme("colors.slate.500");
 }
 
 .dark .disabled\:text-slate-500:disabled {
-  color: theme('colors.slate.500');
+  color: theme("colors.slate.500");
 }
 
 .dark .disabled\:bg-indigo-300:disabled {
-  background-color: theme('colors.indigo.800');
+  background-color: theme("colors.indigo.800");
 }
 
 .dark .disabled\:bg-rose-300:disabled {
-  background-color: theme('colors.rose.800');
+  background-color: theme("colors.rose.800");
 }
 
 .dark .text-slate-200 {
-  color: theme('colors.slate.300');
+  color: theme("colors.slate.300");
 }
 
 .dark .text-slate-400 {
-  color: theme('colors.slate.400');
+  color: theme("colors.slate.400");
 }
 
 .dark .text-slate-500 {
-  color: theme('colors.slate.400');
+  color: theme("colors.slate.400");
 }
 
 .dark .text-slate-600 {
-  color: theme('colors.slate.400');
+  color: theme("colors.slate.400");
 }
 
 .dark .text-slate-700 {
-  color: theme('colors.slate.300');
+  color: theme("colors.slate.300");
 }
 
 .dark .text-slate-800 {
-  color: theme('colors.slate.200');
+  color: theme("colors.slate.200");
 }
 
 .dark .text-slate-900 {
-  color: theme('colors.slate.100');
+  color: theme("colors.slate.100");
 }
 
 .dark .hover\:text-slate-600:hover {
-  color: theme('colors.slate.300');
+  color: theme("colors.slate.300");
 }
 
 .dark .hover\:text-slate-700:hover {
-  color: theme('colors.slate.200');
+  color: theme("colors.slate.200");
 }
 
 .dark .hover\:text-slate-800:hover {
-  color: theme('colors.slate.100');
+  color: theme("colors.slate.100");
 }
 
 .dark .hover\:text-slate-900:hover {
-  color: theme('colors.white');
+  color: theme("colors.white");
 }
 
 .dark .placeholder\:text-slate-400::placeholder {
-  color: theme('colors.slate.500');
+  color: theme("colors.slate.500");
 }
 
 .dark .bg-indigo-50 {
-  background-color: theme('colors.indigo.950 / 50%');
+  background-color: theme("colors.indigo.950 / 50%");
 }
 
 .dark .bg-indigo-500 {
-  background-color: theme('colors.indigo.400');
+  background-color: theme("colors.indigo.400");
 }
 
 .dark .bg-indigo-600 {
-  background-color: theme('colors.indigo.500');
+  background-color: theme("colors.indigo.500");
 }
 
 .dark .border-indigo-200 {
-  border-color: theme('colors.indigo.900');
+  border-color: theme("colors.indigo.900");
 }
 
 .dark .ring-indigo-100 {
-  --tw-ring-color: theme('colors.indigo.900');
+  --tw-ring-color: theme("colors.indigo.900");
 }
 
 .dark .ring-indigo-200 {
-  --tw-ring-color: theme('colors.indigo.900');
+  --tw-ring-color: theme("colors.indigo.900");
 }
 
 .dark .text-indigo-600 {
-  color: theme('colors.indigo.400');
+  color: theme("colors.indigo.400");
 }
 
 .dark .text-indigo-700 {
-  color: theme('colors.indigo.300');
+  color: theme("colors.indigo.300");
 }
 
 .dark .text-indigo-800 {
-  color: theme('colors.indigo.300');
+  color: theme("colors.indigo.300");
 }
 
 .dark .text-indigo-900 {
-  color: theme('colors.indigo.200');
+  color: theme("colors.indigo.200");
 }
 
 .dark .hover\:bg-indigo-100:hover {
-  background-color: theme('colors.indigo.900 / 60%');
+  background-color: theme("colors.indigo.900 / 60%");
 }
 
 .dark .hover\:bg-indigo-700:hover {
-  background-color: theme('colors.indigo.400');
+  background-color: theme("colors.indigo.400");
 }
 
 .dark .hover\:text-indigo-700:hover {
-  color: theme('colors.indigo.300');
+  color: theme("colors.indigo.300");
 }
 
 .dark .hover\:decoration-indigo-600:hover {
-  text-decoration-color: theme('colors.indigo.400');
+  text-decoration-color: theme("colors.indigo.400");
 }
 
 .dark .focus\:border-indigo-500:focus {
-  border-color: theme('colors.indigo.400');
+  border-color: theme("colors.indigo.400");
 }
 
 .dark .focus\:ring-indigo-500:focus {
-  --tw-ring-color: theme('colors.indigo.400');
+  --tw-ring-color: theme("colors.indigo.400");
 }
 
 .dark .focus\:ring-indigo-600:focus {
-  --tw-ring-color: theme('colors.indigo.400');
+  --tw-ring-color: theme("colors.indigo.400");
 }
 
 .dark .focus-visible\:outline-indigo-500:focus-visible {
-  outline-color: theme('colors.indigo.400');
+  outline-color: theme("colors.indigo.400");
 }
 
 .dark .focus-visible\:outline-indigo-600:focus-visible {
-  outline-color: theme('colors.indigo.400');
+  outline-color: theme("colors.indigo.400");
 }
 
 .dark .focus-visible\:outline-slate-500:focus-visible {
-  outline-color: theme('colors.slate.400');
+  outline-color: theme("colors.slate.400");
 }
 
 .dark .bg-rose-50 {
-  background-color: theme('colors.rose.950 / 40%');
+  background-color: theme("colors.rose.950 / 40%");
 }
 
 .dark .bg-rose-600 {
-  background-color: theme('colors.rose.500');
+  background-color: theme("colors.rose.500");
 }
 
 .dark .border-rose-200 {
-  border-color: theme('colors.rose.900');
+  border-color: theme("colors.rose.900");
 }
 
 .dark .ring-rose-200 {
-  --tw-ring-color: theme('colors.rose.900');
+  --tw-ring-color: theme("colors.rose.900");
 }
 
 .dark .text-rose-600 {
-  color: theme('colors.rose.400');
+  color: theme("colors.rose.400");
 }
 
 .dark .text-rose-700 {
-  color: theme('colors.rose.300');
+  color: theme("colors.rose.300");
 }
 
 .dark .text-rose-800 {
-  color: theme('colors.rose.300');
+  color: theme("colors.rose.300");
 }
 
 .dark .text-rose-900 {
-  color: theme('colors.rose.200');
+  color: theme("colors.rose.200");
 }
 
 .dark .hover\:bg-rose-700:hover {
-  background-color: theme('colors.rose.400');
+  background-color: theme("colors.rose.400");
 }
 
 .dark .focus-visible\:outline-rose-600:focus-visible {
-  outline-color: theme('colors.rose.400');
+  outline-color: theme("colors.rose.400");
 }
 
 .dark .bg-emerald-50 {
-  background-color: theme('colors.emerald.950 / 40%');
+  background-color: theme("colors.emerald.950 / 40%");
 }
 
 .dark .bg-emerald-100 {
-  background-color: theme('colors.emerald.900 / 50%');
+  background-color: theme("colors.emerald.900 / 50%");
 }
 
 .dark .border-emerald-200 {
-  border-color: theme('colors.emerald.900');
+  border-color: theme("colors.emerald.900");
 }
 
 .dark .ring-emerald-200 {
-  --tw-ring-color: theme('colors.emerald.900');
+  --tw-ring-color: theme("colors.emerald.900");
 }
 
 .dark .text-emerald-600 {
-  color: theme('colors.emerald.400');
+  color: theme("colors.emerald.400");
 }
 
 .dark .text-emerald-700 {
-  color: theme('colors.emerald.300');
+  color: theme("colors.emerald.300");
 }
 
 .dark .text-emerald-800 {
-  color: theme('colors.emerald.300');
+  color: theme("colors.emerald.300");
 }
 
 .dark .text-emerald-900 {
-  color: theme('colors.emerald.200');
+  color: theme("colors.emerald.200");
 }
 
 .dark .bg-amber-50 {
-  background-color: theme('colors.amber.950 / 40%');
+  background-color: theme("colors.amber.950 / 40%");
 }
 
 .dark .bg-amber-50\/60 {
-  background-color: theme('colors.amber.950 / 40%');
+  background-color: theme("colors.amber.950 / 40%");
 }
 
 .dark .border-amber-200 {
-  border-color: theme('colors.amber.900');
+  border-color: theme("colors.amber.900");
 }
 
 .dark .ring-amber-200 {
-  --tw-ring-color: theme('colors.amber.900');
+  --tw-ring-color: theme("colors.amber.900");
 }
 
 .dark .text-amber-600 {
-  color: theme('colors.amber.400');
+  color: theme("colors.amber.400");
 }
 
 .dark .text-amber-700 {
-  color: theme('colors.amber.300');
+  color: theme("colors.amber.300");
 }
 
 .dark .text-amber-800 {
-  color: theme('colors.amber.300');
+  color: theme("colors.amber.300");
 }
 
 .dark .text-amber-900 {
-  color: theme('colors.amber.200');
+  color: theme("colors.amber.200");
 }
 
 .dark .hover\:ring-amber-400:hover {
-  --tw-ring-color: theme('colors.amber.600');
+  --tw-ring-color: theme("colors.amber.600");
 }
 
 .dark .bg-sky-50 {
-  background-color: theme('colors.sky.950 / 40%');
+  background-color: theme("colors.sky.950 / 40%");
 }
 
 .dark .ring-sky-200 {
-  --tw-ring-color: theme('colors.sky.900');
+  --tw-ring-color: theme("colors.sky.900");
 }
 
 .dark .text-sky-800 {
-  color: theme('colors.sky.300');
+  color: theme("colors.sky.300");
 }
 
 .dark .bg-blue-50 {
-  background-color: theme('colors.blue.950 / 40%');
+  background-color: theme("colors.blue.950 / 40%");
 }
 
 .dark .ring-blue-200 {
-  --tw-ring-color: theme('colors.blue.900');
+  --tw-ring-color: theme("colors.blue.900");
 }
 
 .dark .text-blue-800 {
-  color: theme('colors.blue.300');
+  color: theme("colors.blue.300");
 }
 
 .dark .bg-cyan-50 {
-  background-color: theme('colors.cyan.950 / 40%');
+  background-color: theme("colors.cyan.950 / 40%");
 }
 
 .dark .ring-cyan-200 {
-  --tw-ring-color: theme('colors.cyan.900');
+  --tw-ring-color: theme("colors.cyan.900");
 }
 
 .dark .text-cyan-800 {
-  color: theme('colors.cyan.300');
+  color: theme("colors.cyan.300");
 }
 
 .dark .bg-violet-50 {
-  background-color: theme('colors.violet.950 / 40%');
+  background-color: theme("colors.violet.950 / 40%");
 }
 
 .dark .ring-violet-200 {
-  --tw-ring-color: theme('colors.violet.900');
+  --tw-ring-color: theme("colors.violet.900");
 }
 
 .dark .text-violet-800 {
-  color: theme('colors.violet.300');
+  color: theme("colors.violet.300");
 }
 
 .dark .bg-orange-50 {
-  background-color: theme('colors.orange.950 / 40%');
+  background-color: theme("colors.orange.950 / 40%");
 }
 
 .dark .ring-orange-200 {
-  --tw-ring-color: theme('colors.orange.900');
+  --tw-ring-color: theme("colors.orange.900");
 }
 
 .dark .text-orange-800 {
-  color: theme('colors.orange.300');
+  color: theme("colors.orange.300");
 }

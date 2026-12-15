@@ -1,6 +1,6 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { Link, Navigate } from "react-router-dom";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowRight,
@@ -10,13 +10,14 @@ import {
   ClipboardList,
   Clock3,
   FileDown,
+  RefreshCw,
   RotateCcw,
   ScrollText,
   Settings,
   ShieldAlert,
   UserX,
   UsersRound,
-} from 'lucide-react';
+} from "lucide-react";
 import {
   ASSIGNABLE_ROLES,
   ROLES,
@@ -27,7 +28,7 @@ import {
   passwordSchema,
   type RoleName,
   type SemesterTerm,
-} from '@campus-resolve/shared';
+} from "@campus-resolve/shared";
 import {
   Badge,
   Button,
@@ -43,7 +44,6 @@ import {
   Pagination,
   PasswordField,
   Select,
-  StatCard,
   Table,
   Td,
   Textarea,
@@ -51,10 +51,14 @@ import {
   Tr,
   cn,
   useToast,
-} from '../../components/ui';
-import { useAuth } from '../../lib/auth';
-import { api } from '../../lib/api';
-import { formatDate, formatDateTime, formatMinutesAsDuration } from '../../lib/format';
+} from "../../components/ui";
+import { useAuth } from "../../lib/auth";
+import { api } from "../../lib/api";
+import {
+  formatDate,
+  formatDateTime,
+  formatMinutesAsDuration,
+} from "../../lib/format";
 import {
   errorMessage,
   useAcademicPeriods,
@@ -69,30 +73,33 @@ import {
   useSystemHealth,
   useUpdateAcademicPeriod,
   useUsers,
-} from '../tickets/api';
-import type { AcademicPeriod, Department } from '../../types';
+} from "../tickets/api";
+import type { AcademicPeriod, Department } from "../../types";
+import { DashboardHero } from "./DashboardHero";
 
 // The charting library is large; load it only when the dashboard is opened.
 const DashboardCharts = lazy(() =>
-  import('./charts').then((module) => ({ default: module.DashboardCharts })),
+  import("./charts").then((module) => ({ default: module.DashboardCharts })),
 );
 
 export function AdminDashboardPage() {
   const auth = useAuth();
   const periods = useAcademicPeriods();
-  const [periodChoice, setPeriodChoice] = useState('current');
+  const [periodChoice, setPeriodChoice] = useState("current");
   const currentPeriod = periods.data?.current ?? null;
   const selectedPeriod =
-    periodChoice === 'current'
+    periodChoice === "current"
       ? currentPeriod
-      : periodChoice === 'all'
+      : periodChoice === "all"
         ? null
-        : (periods.data?.items.find((period) => period.id === periodChoice) ?? null);
+        : (periods.data?.items.find((period) => period.id === periodChoice) ??
+          null);
   const periodFilter = selectedPeriod?.id;
   const dashboard = useSystemDashboard(periodFilter);
   const health = useSystemHealth();
 
-  if (dashboard.isLoading) return <LoadingState label="Loading the operations dashboard…" />;
+  if (dashboard.isLoading)
+    return <LoadingState label="Loading the operations dashboard…" />;
   if (dashboard.isError) {
     return <ErrorState description={errorMessage(dashboard.error)} />;
   }
@@ -102,96 +109,101 @@ export function AdminDashboardPage() {
   const officeCount = data.departments.length;
   const updatedLabel = dashboard.dataUpdatedAt
     ? new Date(dashboard.dataUpdatedAt).toLocaleTimeString(undefined, {
-        hour: '2-digit',
-        minute: '2-digit',
+        hour: "2-digit",
+        minute: "2-digit",
       })
     : null;
 
   const attentionItems = [
     {
-      label: 'Overdue',
+      label: "Overdue",
       value: totals.overdue,
-      hint: 'Past the resolution target',
-      zeroHint: 'Nothing overdue',
-      to: '/staff/queue?scope=overdue',
+      hint: "Past the resolution target",
+      zeroHint: "Nothing overdue",
+      to: "/staff/queue?scope=overdue",
       icon: AlertTriangle,
-      text: 'text-rose-600 dark:text-rose-400',
+      text: "text-rose-600 dark:text-rose-400",
     },
     {
-      label: 'Unassigned',
+      label: "Unassigned",
       value: totals.unassigned,
-      hint: 'Waiting for an owner',
-      zeroHint: 'Everything assigned',
-      to: '/staff/queue?scope=unassigned',
+      hint: "Waiting for an owner",
+      zeroHint: "Everything assigned",
+      to: "/staff/queue?scope=unassigned",
       icon: UserX,
-      text: 'text-amber-600 dark:text-amber-400',
+      text: "text-amber-600 dark:text-amber-400",
     },
     {
-      label: 'Escalated',
+      label: "Escalated",
       value: totals.escalated,
-      hint: 'Raised beyond the department',
-      zeroHint: 'No escalations',
-      to: '/staff/queue?scope=escalated',
+      hint: "Raised beyond the department",
+      zeroHint: "No escalations",
+      to: "/staff/queue?scope=escalated",
       icon: ShieldAlert,
-      text: 'text-orange-600 dark:text-orange-400',
+      text: "text-orange-600 dark:text-orange-400",
     },
     {
-      label: 'Awaiting students',
+      label: "Awaiting students",
       value: totals.awaitingStudent,
-      hint: 'Waiting on a student reply',
-      zeroHint: 'No replies pending',
-      to: '/staff/queue?scope=awaiting',
+      hint: "Waiting on a student reply",
+      zeroHint: "No replies pending",
+      to: "/staff/queue?scope=awaiting",
       icon: Clock3,
-      text: 'text-violet-600 dark:text-violet-400',
+      text: "text-violet-600 dark:text-violet-400",
     },
     {
-      label: 'Reopened',
+      label: "Reopened",
       value: totals.reopened,
-      hint: 'Sent back after resolution',
-      zeroHint: 'No reopened reports',
-      to: '/staff/queue?scope=reopened',
+      hint: "Sent back after resolution",
+      zeroHint: "No reopened reports",
+      to: "/staff/queue?scope=reopened",
       icon: RotateCcw,
-      text: 'text-sky-600 dark:text-sky-400',
+      text: "text-sky-600 dark:text-sky-400",
     },
   ];
 
   const quickActions = [
-    { label: 'Work queue', to: '/staff/queue', icon: ClipboardList, visible: true },
     {
-      label: 'Departments',
-      to: '/admin/departments',
+      label: "Work queue",
+      to: "/staff/queue",
+      icon: ClipboardList,
+      visible: true,
+    },
+    {
+      label: "Departments",
+      to: "/admin/departments",
       icon: Building2,
-      visible: auth.hasPermission('department:manage'),
+      visible: auth.hasPermission("department:manage"),
     },
     {
-      label: 'Staff and users',
-      to: '/admin/users',
+      label: "Staff and users",
+      to: "/admin/users",
       icon: UsersRound,
-      visible: auth.hasPermission('user:manage'),
+      visible: auth.hasPermission("user:manage"),
     },
     {
-      label: 'Academic periods',
-      to: '/admin/academic',
+      label: "Academic periods",
+      to: "/admin/academic",
       icon: CalendarRange,
-      visible: auth.hasPermission('settings:institution'),
+      visible: auth.hasPermission("settings:institution"),
     },
     {
-      label: 'Audit trail',
-      to: '/admin/audit',
+      label: "Audit trail",
+      to: "/admin/audit",
       icon: ScrollText,
-      visible: auth.hasPermission('audit:read'),
+      visible: auth.hasPermission("audit:read"),
     },
     {
-      label: 'Reports and exports',
-      to: '/admin/reports',
+      label: "Reports and exports",
+      to: "/admin/reports",
       icon: FileDown,
-      visible: auth.hasPermission('export:create'),
+      visible: auth.hasPermission("export:create"),
     },
     {
-      label: 'System settings',
-      to: '/admin/settings',
+      label: "System settings",
+      to: "/admin/settings",
       icon: Settings,
-      visible: auth.hasPermission('settings:manage'),
+      visible: auth.hasPermission("settings:manage"),
     },
   ].filter((action) => action.visible);
 
@@ -204,7 +216,9 @@ export function AdminDashboardPage() {
 
   const failedJobs = health.data?.jobs.failed ?? 0;
   const failedNotifications = health.data?.notifications.failed ?? 0;
-  const healthy = health.data ? failedJobs === 0 && failedNotifications === 0 : null;
+  const healthy = health.data
+    ? failedJobs === 0 && failedNotifications === 0
+    : null;
 
   const refreshAll = () => {
     void dashboard.refetch();
@@ -213,162 +227,114 @@ export function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white">
-              Operations
-            </h1>
-            <Link
-              to="/staff/queue?scope=overdue"
-              className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+      <DashboardHero
+        fullName={auth.user?.fullName ?? "Administrator"}
+        totals={totals}
+        officeCount={officeCount}
+        periodLabel={selectedPeriod?.label ?? null}
+        updatedLabel={updatedLabel}
+        controls={
+          <>
+            <Select
+              aria-label="Academic period"
+              value={periodChoice}
+              onChange={(event) => setPeriodChoice(event.target.value)}
+              className="h-9 w-48 border-white/25 bg-white/95 text-sm text-slate-800 shadow-sm backdrop-blur focus:border-white focus:ring-white/40"
             >
-              <Badge tone={totals.overdue > 0 ? 'warning' : 'success'}>
-                {totals.overdue > 0 ? `${totals.overdue} overdue` : 'On track'}
-              </Badge>
-            </Link>
-          </div>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {totals.total} reports across {officeCount} {officeCount === 1 ? 'office' : 'offices'}
-            {selectedPeriod ? ` in ${selectedPeriod.label}` : ' across all periods'}
-            {updatedLabel ? `. Updated at ${updatedLabel}.` : '.'}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Select
-            aria-label="Academic period"
-            value={periodChoice}
-            onChange={(event) => setPeriodChoice(event.target.value)}
-            className="h-9 w-56 text-sm"
-          >
-            <option value="current">
-              {currentPeriod ? `Current: ${currentPeriod.label}` : 'Current period'}
-            </option>
-            <option value="all">All periods</option>
-            {(periods.data?.items ?? []).map((period) => (
-              <option key={period.id} value={period.id}>
-                {period.label}
-                {period.isCurrent ? ' (current)' : ''}
+              <option value="current">
+                {currentPeriod
+                  ? `Current: ${currentPeriod.label}`
+                  : "Current period"}
               </option>
-            ))}
-          </Select>
-          <Button
-            variant="secondary"
-            size="sm"
-            loading={dashboard.isFetching || health.isFetching}
-            onClick={refreshAll}
-          >
-            Refresh
-          </Button>
-          <Link
-            to="/staff/queue"
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-          >
-            Open work queue
-            <ArrowRight className="h-4 w-4" aria-hidden />
-          </Link>
-        </div>
-      </header>
+              <option value="all">All periods</option>
+              {(periods.data?.items ?? []).map((period) => (
+                <option key={period.id} value={period.id}>
+                  {period.label}
+                  {period.isCurrent ? " (current)" : ""}
+                </option>
+              ))}
+            </Select>
+            <button
+              type="button"
+              onClick={refreshAll}
+              aria-label="Refresh dashboard"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/25 bg-white/10 px-3 text-sm font-medium text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            >
+              <RefreshCw
+                className={cn(
+                  "h-4 w-4",
+                  (dashboard.isFetching || health.isFetching) && "animate-spin",
+                )}
+                aria-hidden
+              />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+            <Link
+              to="/staff/queue"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-3.5 text-sm font-semibold text-brand-700 shadow-sm transition hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            >
+              Work queue
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+          </>
+        }
+      />
 
-      <nav aria-label="Admin quick actions" className="flex flex-wrap items-center gap-2">
-        <span className="mr-0.5 text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-          Jump to
-        </span>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+        {attentionItems.map((item) => (
+          <Link
+            key={item.label}
+            to={item.to}
+            className="group rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-700"
+          >
+            <span className="flex items-center justify-between gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+              <span className="flex items-center gap-1.5">
+                <item.icon
+                  className={cn(
+                    "h-4 w-4",
+                    item.value > 0
+                      ? item.text
+                      : "text-slate-400 dark:text-slate-500",
+                  )}
+                  aria-hidden
+                />
+                {item.label}
+              </span>
+              <ArrowUpRight
+                className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100"
+                aria-hidden
+              />
+            </span>
+            <span
+              className={cn(
+                "mt-2 block text-2xl font-semibold tabular-nums tracking-tight",
+                item.value > 0 ? item.text : "text-slate-900 dark:text-white",
+              )}
+            >
+              {item.value}
+            </span>
+            <span className="mt-0.5 block text-[11px] text-slate-400 dark:text-slate-500">
+              {item.value > 0 ? item.hint : item.zeroHint}
+            </span>
+          </Link>
+        ))}
+      </div>
+
+      <nav
+        aria-label="Admin quick actions"
+        className="flex flex-wrap items-center gap-2"
+      >
         {quickActions.map((action) => (
           <Link
             key={action.to}
             to={action.to}
-            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm transition-colors hover:border-indigo-300 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-700 dark:hover:text-indigo-300"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-indigo-300 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-700 dark:hover:text-indigo-300"
           >
             <action.icon className="h-3.5 w-3.5" aria-hidden />
             {action.label}
           </Link>
         ))}
       </nav>
-
-      <Card className="overflow-hidden">
-        <CardHeader
-          title="Needs attention"
-          description="Reports that are past target or waiting on a handoff. Select one to open the matching queue."
-        />
-        <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          {attentionItems.map((item) => (
-            <Link
-              key={item.label}
-              to={item.to}
-              className="group flex flex-col rounded-lg border border-slate-200 bg-slate-50/60 p-4 transition hover:border-indigo-300 hover:bg-white hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-indigo-700 dark:hover:bg-slate-900"
-            >
-              <span className="flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-300">
-                <item.icon
-                  className={
-                    item.value > 0
-                      ? `h-4 w-4 ${item.text}`
-                      : 'h-4 w-4 text-slate-400 dark:text-slate-500'
-                  }
-                  aria-hidden
-                />
-                {item.label}
-              </span>
-              <span
-                className={`mt-2 text-3xl font-semibold tabular-nums tracking-tight ${
-                  item.value > 0 ? item.text : 'text-slate-900 dark:text-white'
-                }`}
-              >
-                {item.value}
-              </span>
-              <span className="mt-1 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-                <span>{item.value > 0 ? item.hint : item.zeroHint}</span>
-                <ArrowUpRight
-                  className="h-3.5 w-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
-                  aria-hidden
-                />
-              </span>
-            </Link>
-          ))}
-        </div>
-      </Card>
-
-      <section aria-labelledby="overview-heading" className="space-y-3">
-        <div>
-          <h2
-            id="overview-heading"
-            className="text-sm font-semibold text-slate-900 dark:text-white"
-          >
-            Service overview
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Whole-institution totals across every connected office.
-          </p>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard
-            label="Total reports"
-            value={totals.total}
-            hint={`${officeCount} ${officeCount === 1 ? 'office' : 'offices'} connected`}
-            to="/staff/queue"
-          />
-          <StatCard
-            label="Open now"
-            value={totals.open}
-            hint={`${totals.unassigned} waiting for an owner`}
-            to="/staff/queue?scope=open"
-          />
-          <StatCard
-            label="Resolved or closed"
-            value={totals.resolved}
-            hint={`${Math.round(totals.resolutionRate)}% resolution rate`}
-            tone="success"
-            to="/staff/queue?scope=resolved"
-          />
-          <StatCard
-            label="Resolution rate"
-            value={`${Math.round(totals.resolutionRate)}%`}
-            hint={`${Math.max(totals.total - totals.resolved, 0)} still in the system`}
-            tone="success"
-            to="/staff/queue?scope=resolved"
-          />
-        </div>
-      </section>
 
       <Suspense
         fallback={
@@ -386,13 +352,13 @@ export function AdminDashboardPage() {
         />
       </Suspense>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
+      <div className="grid gap-6 xl:grid-cols-3">
+        <Card className="xl:col-span-2">
           <CardHeader
             title="Department performance"
             description="Sorted by overdue load. Select any number to open the matching queue."
             action={
-              auth.hasPermission('department:manage') ? (
+              auth.hasPermission("department:manage") ? (
                 <Link
                   to="/admin/departments"
                   className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 hover:underline dark:text-indigo-300"
@@ -408,7 +374,7 @@ export function AdminDashboardPage() {
               title="No departments configured"
               description="Add the offices that receive reports to start routing work."
               action={
-                auth.hasPermission('department:manage') ? (
+                auth.hasPermission("department:manage") ? (
                   <Link
                     to="/admin/departments"
                     className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700"
@@ -445,7 +411,10 @@ export function AdminDashboardPage() {
                         </Link>
                       </Td>
                       <Td>
-                        <Link to={departmentQueue} className="hover:text-indigo-700 hover:underline">
+                        <Link
+                          to={departmentQueue}
+                          className="hover:text-indigo-700 hover:underline"
+                        >
                           {department.total}
                         </Link>
                       </Td>
@@ -460,10 +429,14 @@ export function AdminDashboardPage() {
                       <Td>
                         {department.unassigned > 0 ? (
                           <Link to={`${departmentQueue}&scope=unassigned`}>
-                            <Badge tone="warning">{department.unassigned}</Badge>
+                            <Badge tone="warning">
+                              {department.unassigned}
+                            </Badge>
                           </Link>
                         ) : (
-                          <span className="text-slate-400 dark:text-slate-500">0</span>
+                          <span className="text-slate-400 dark:text-slate-500">
+                            0
+                          </span>
                         )}
                       </Td>
                       <Td>
@@ -472,13 +445,17 @@ export function AdminDashboardPage() {
                             <Badge tone="danger">{department.overdue}</Badge>
                           </Link>
                         ) : (
-                          <span className="text-slate-400 dark:text-slate-500">0</span>
+                          <span className="text-slate-400 dark:text-slate-500">
+                            0
+                          </span>
                         )}
                       </Td>
                       <Td className="text-xs text-slate-500 dark:text-slate-400">
                         {department.resolutionTargetMinutes
-                          ? formatMinutesAsDuration(department.resolutionTargetMinutes)
-                          : 'Not set'}
+                          ? formatMinutesAsDuration(
+                              department.resolutionTargetMinutes,
+                            )
+                          : "Not set"}
                       </Td>
                     </Tr>
                   );
@@ -488,98 +465,115 @@ export function AdminDashboardPage() {
           )}
         </Card>
 
-        <Card>
-          <CardHeader
-            title="Delivery and job health"
-            description="Notification delivery and background job status."
-            action={
-              health.isLoading ? null : health.isError ? (
-                <Badge tone="danger">Unavailable</Badge>
+        <div className="space-y-6">
+          <Card>
+            <CardHeader
+              title="Delivery and job health"
+              description="Notification delivery and background job status."
+              action={
+                health.isLoading ? null : health.isError ? (
+                  <Badge tone="danger">Unavailable</Badge>
+                ) : (
+                  <Badge tone={healthy ? "success" : "danger"}>
+                    {healthy ? "All systems normal" : "Action required"}
+                  </Badge>
+                )
+              }
+            />
+            <CardBody className="space-y-4">
+              {health.isLoading ? (
+                <LoadingState label="Checking delivery health…" />
+              ) : health.isError ? (
+                <ErrorState description={errorMessage(health.error)} />
               ) : (
-                <Badge tone={healthy ? 'success' : 'danger'}>
-                  {healthy ? 'All systems normal' : 'Action required'}
-                </Badge>
-              )
-            }
-          />
-          <CardBody className="space-y-4">
-            {health.isLoading ? (
-              <LoadingState label="Checking delivery health…" />
-            ) : health.isError ? (
-              <ErrorState description={errorMessage(health.error)} />
-            ) : (
-              <>
-                <div className="grid gap-5 sm:grid-cols-2">
-                  <section aria-label="Background jobs">
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                      Background jobs
-                    </h3>
-                    <dl className="mt-2 space-y-2">
-                      <HealthRow label="Pending" value={String(health.data!.jobs.pending)} />
-                      <HealthRow label="Running" value={String(health.data!.jobs.running)} />
-                      <HealthRow
-                        label="Failed"
-                        value={String(health.data!.jobs.failed)}
-                        tone={health.data!.jobs.failed > 0 ? 'danger' : 'default'}
-                      />
-                    </dl>
-                  </section>
-                  <section aria-label="Notifications">
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                      Notifications
-                    </h3>
-                    <dl className="mt-2 space-y-2">
-                      <HealthRow label="Provider" value={health.data!.emailProvider} />
-                      <HealthRow
-                        label="Sent"
-                        value={String(health.data!.notifications.sent)}
-                      />
-                      <HealthRow
-                        label="Failed"
-                        value={String(health.data!.notifications.failed)}
-                        tone={health.data!.notifications.failed > 0 ? 'danger' : 'default'}
-                      />
-                    </dl>
-                  </section>
-                </div>
+                <>
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <section aria-label="Background jobs">
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                        Background jobs
+                      </h3>
+                      <dl className="mt-2 space-y-2">
+                        <HealthRow
+                          label="Pending"
+                          value={String(health.data!.jobs.pending)}
+                        />
+                        <HealthRow
+                          label="Running"
+                          value={String(health.data!.jobs.running)}
+                        />
+                        <HealthRow
+                          label="Failed"
+                          value={String(health.data!.jobs.failed)}
+                          tone={
+                            health.data!.jobs.failed > 0 ? "danger" : "default"
+                          }
+                        />
+                      </dl>
+                    </section>
+                    <section aria-label="Notifications">
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                        Notifications
+                      </h3>
+                      <dl className="mt-2 space-y-2">
+                        <HealthRow
+                          label="Provider"
+                          value={health.data!.emailProvider}
+                        />
+                        <HealthRow
+                          label="Sent"
+                          value={String(health.data!.notifications.sent)}
+                        />
+                        <HealthRow
+                          label="Failed"
+                          value={String(health.data!.notifications.failed)}
+                          tone={
+                            health.data!.notifications.failed > 0
+                              ? "danger"
+                              : "default"
+                          }
+                        />
+                      </dl>
+                    </section>
+                  </div>
 
-                {health.data!.notifications.failed > 0 ? (
-                  <RetryFailedNotifications className="w-full sm:w-auto" />
-                ) : null}
+                  {health.data!.notifications.failed > 0 ? (
+                    <RetryFailedNotifications className="w-full sm:w-auto" />
+                  ) : null}
 
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {failedJobs > 0
-                    ? 'Failed jobs need investigation in the worker before they can clear.'
-                    : failedNotifications > 0
-                      ? 'Retry the failed notifications once the email provider is reachable.'
-                      : 'No failed jobs or notifications are waiting.'}
-                </p>
-              </>
-            )}
-          </CardBody>
-        </Card>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {failedJobs > 0
+                      ? "Failed jobs need investigation in the worker before they can clear."
+                      : failedNotifications > 0
+                        ? "Retry the failed notifications once the email provider is reachable."
+                        : "No failed jobs or notifications are waiting."}
+                  </p>
+                </>
+              )}
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader
+              title="Service timeliness"
+              description="Rolling averages across every report, compared with the institution targets."
+            />
+            <CardBody className="grid gap-4 sm:grid-cols-2">
+              <TimelinessMetric
+                label="Average first response"
+                minutes={data.timings.averageFirstResponseMinutes}
+                targetMinutes={8 * 60}
+                targetLabel="8 hours"
+              />
+              <TimelinessMetric
+                label="Average resolution"
+                minutes={data.timings.averageResolutionMinutes}
+                targetMinutes={72 * 60}
+                targetLabel="72 hours"
+              />
+            </CardBody>
+          </Card>
+        </div>
       </div>
-
-      <Card>
-        <CardHeader
-          title="Service timeliness"
-          description="Rolling averages across every report, compared with the institution targets."
-        />
-        <CardBody className="grid gap-4 sm:grid-cols-2">
-          <TimelinessMetric
-            label="Average first response"
-            minutes={data.timings.averageFirstResponseMinutes}
-            targetMinutes={8 * 60}
-            targetLabel="8 hours"
-          />
-          <TimelinessMetric
-            label="Average resolution"
-            minutes={data.timings.averageResolutionMinutes}
-            targetMinutes={72 * 60}
-            targetLabel="72 hours"
-          />
-        </CardBody>
-      </Card>
     </div>
   );
 }
@@ -599,17 +593,19 @@ function TimelinessMetric({
   return (
     <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-900/60">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium text-slate-600 dark:text-slate-400">{label}</p>
+        <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
+          {label}
+        </p>
         {minutes === null ? (
           <Badge>No data yet</Badge>
         ) : (
-          <Badge tone={withinTarget ? 'success' : 'danger'}>
-            {withinTarget ? 'Within target' : 'Over target'}
+          <Badge tone={withinTarget ? "success" : "danger"}>
+            {withinTarget ? "Within target" : "Over target"}
           </Badge>
         )}
       </div>
       <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-slate-900 dark:text-white">
-        {minutes === null ? 'No data' : formatMinutesAsDuration(minutes)}
+        {minutes === null ? "No data" : formatMinutesAsDuration(minutes)}
       </p>
       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
         Institution target: {targetLabel}
@@ -621,20 +617,20 @@ function TimelinessMetric({
 function HealthRow({
   label,
   value,
-  tone = 'default',
+  tone = "default",
 }: {
   label: string;
   value: string;
-  tone?: 'default' | 'danger';
+  tone?: "default" | "danger";
 }) {
   return (
     <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 text-sm last:border-0 dark:border-slate-800">
       <span className="text-slate-500 dark:text-slate-400">{label}</span>
       <span
         className={
-          tone === 'danger'
-            ? 'font-semibold text-rose-600 dark:text-rose-400'
-            : 'font-medium text-slate-900 dark:text-white'
+          tone === "danger"
+            ? "font-semibold text-rose-600 dark:text-rose-400"
+            : "font-medium text-slate-900 dark:text-white"
         }
       >
         {value}
@@ -648,20 +644,29 @@ function RetryFailedNotifications({ className }: { className?: string } = {}) {
   const queryClient = useQueryClient();
   const retry = useMutation({
     mutationFn: () =>
-      api.post<{ queued: number }>('/api/v1/admin/system/retry-failed-notifications'),
+      api.post<{ queued: number }>(
+        "/api/v1/admin/system/retry-failed-notifications",
+      ),
     onSuccess: (result) => {
-      toast.push({ tone: 'success', title: `Queued ${result.queued} notification(s) for retry` });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'health'] });
+      toast.push({
+        tone: "success",
+        title: `Queued ${result.queued} notification(s) for retry`,
+      });
+      void queryClient.invalidateQueries({ queryKey: ["admin", "health"] });
     },
     onError: (error) => {
-      toast.push({ tone: 'error', title: 'Retry failed', description: errorMessage(error) });
+      toast.push({
+        tone: "error",
+        title: "Retry failed",
+        description: errorMessage(error),
+      });
     },
   });
 
   return (
     <Button
       variant="secondary"
-      className={cn('w-full', className)}
+      className={cn("w-full", className)}
       loading={retry.isPending}
       onClick={() => retry.mutate()}
     >
@@ -674,17 +679,20 @@ export function AdminUsersPage() {
   const auth = useAuth();
   const toast = useToast();
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
-  const [role, setRole] = useState('');
-  const [view, setView] = useState<'active' | 'deleted'>('active');
+  const [search, setSearch] = useState("");
+  const [role, setRole] = useState("");
+  const [view, setView] = useState<"active" | "deleted">("active");
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<{ id: string; fullName: string } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    id: string;
+    fullName: string;
+  } | null>(null);
   const [resetTarget, setResetTarget] = useState<{
     id: string;
     fullName: string;
     email: string;
   } | null>(null);
-  const isDeletedView = view === 'deleted';
+  const isDeletedView = view === "deleted";
 
   const users = useUsers({
     page,
@@ -695,34 +703,43 @@ export function AdminUsersPage() {
   });
   const departments = useDepartments();
 
-  const switchView = (next: 'active' | 'deleted') => {
+  const switchView = (next: "active" | "deleted") => {
     setView(next);
     setPage(1);
-    if (next === 'deleted') setRole('');
+    if (next === "deleted") setRole("");
   };
 
   const invite = useMutation({
-    mutationFn: (body: Record<string, unknown>) => api.post('/api/v1/admin/users/invite', body),
+    mutationFn: (body: Record<string, unknown>) =>
+      api.post("/api/v1/admin/users/invite", body),
     onSuccess: () => {
       setInviteOpen(false);
-      toast.push({ tone: 'success', title: 'Invitation sent' });
+      toast.push({ tone: "success", title: "Invitation sent" });
       void users.refetch();
     },
   });
 
   const updateRole = useMutation({
-    mutationFn: (input: { userId: string; role: RoleName; departmentId?: string | null }) =>
+    mutationFn: (input: {
+      userId: string;
+      role: RoleName;
+      departmentId?: string | null;
+    }) =>
       api.patch(`/api/v1/admin/users/${input.userId}/role`, {
         role: input.role,
         departmentId: input.departmentId ?? null,
-        departmentRole: 'OFFICER',
+        departmentRole: "OFFICER",
       }),
     onSuccess: () => {
-      toast.push({ tone: 'success', title: 'Role updated' });
+      toast.push({ tone: "success", title: "Role updated" });
       void users.refetch();
     },
     onError: (error) => {
-      toast.push({ tone: 'error', title: 'Role update failed', description: errorMessage(error) });
+      toast.push({
+        tone: "error",
+        title: "Role update failed",
+        description: errorMessage(error),
+      });
     },
   });
 
@@ -730,14 +747,18 @@ export function AdminUsersPage() {
     mutationFn: (input: { userId: string; accountStatus: string }) =>
       api.patch(`/api/v1/admin/users/${input.userId}/status`, {
         accountStatus: input.accountStatus,
-        reason: 'Changed by an administrator',
+        reason: "Changed by an administrator",
       }),
     onSuccess: () => {
-      toast.push({ tone: 'success', title: 'Account updated' });
+      toast.push({ tone: "success", title: "Account updated" });
       void users.refetch();
     },
     onError: (error) => {
-      toast.push({ tone: 'error', title: 'Update failed', description: errorMessage(error) });
+      toast.push({
+        tone: "error",
+        title: "Update failed",
+        description: errorMessage(error),
+      });
     },
   });
 
@@ -749,14 +770,18 @@ export function AdminUsersPage() {
     onSuccess: (_result, input) => {
       setResetTarget(null);
       toast.push({
-        tone: 'success',
-        title: 'Password reset',
+        tone: "success",
+        title: "Password reset",
         description: `The new password was emailed to ${input.email}.`,
       });
       void users.refetch();
     },
     onError: (error) => {
-      toast.push({ tone: 'error', title: 'Reset failed', description: errorMessage(error) });
+      toast.push({
+        tone: "error",
+        title: "Reset failed",
+        description: errorMessage(error),
+      });
     },
   });
 
@@ -769,43 +794,64 @@ export function AdminUsersPage() {
     onSuccess: () => {
       setDeleteTarget(null);
       toast.push({
-        tone: 'success',
-        title: 'Account deleted',
-        description: 'Moved to Deleted accounts. The reports and the audit trail were kept on record.',
+        tone: "success",
+        title: "Account deleted",
+        description:
+          "Moved to Deleted accounts. The reports and the audit trail were kept on record.",
       });
       void users.refetch();
     },
     onError: (error) => {
-      toast.push({ tone: 'error', title: 'Deletion failed', description: errorMessage(error) });
+      toast.push({
+        tone: "error",
+        title: "Deletion failed",
+        description: errorMessage(error),
+      });
     },
   });
 
   const grantableRoles = useMemo<RoleName[]>(() => {
-    for (const role of ['SUPER_ADMIN', 'ADMIN', 'DEPARTMENT_HEAD', 'OFFICER'] as RoleName[]) {
+    for (const role of [
+      "SUPER_ADMIN",
+      "ADMIN",
+      "DEPARTMENT_HEAD",
+      "OFFICER",
+    ] as RoleName[]) {
       if (auth.hasRole(role)) return [...ASSIGNABLE_ROLES[role]];
     }
-    return ['STUDENT'];
-  }, [auth]);  return (
+    return ["STUDENT"];
+  }, [auth]);
+  return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Staff &amp; users</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+            Staff &amp; users
+          </h1>
           <p className="text-sm text-slate-500">
             {isDeletedView
-              ? 'Deleted accounts are anonymised. Their reports, replies and audit history are retained.'
-              : 'Roles are scoped to departments. A staff role always replaces the student role.'}
+              ? "Deleted accounts are anonymised. Their reports, replies and audit history are retained."
+              : "Roles are scoped to departments. A staff role always replaces the student role."}
           </p>
         </div>
-        {isDeletedView ? null : <Button onClick={() => setInviteOpen(true)}>Invite staff member</Button>}
+        {isDeletedView ? null : (
+          <Button onClick={() => setInviteOpen(true)}>
+            Invite staff member
+          </Button>
+        )}
       </header>
 
-      <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Account lists">
+      <div
+        className="flex flex-wrap items-center gap-2"
+        role="tablist"
+        aria-label="Account lists"
+      >
         <Button
           role="tab"
           size="sm"
           aria-selected={!isDeletedView}
-          variant={isDeletedView ? 'secondary' : 'primary'}
-          onClick={() => switchView('active')}
+          variant={isDeletedView ? "secondary" : "primary"}
+          onClick={() => switchView("active")}
         >
           Active accounts
         </Button>
@@ -813,19 +859,27 @@ export function AdminUsersPage() {
           role="tab"
           size="sm"
           aria-selected={isDeletedView}
-          variant={isDeletedView ? 'primary' : 'secondary'}
-          onClick={() => switchView('deleted')}
+          variant={isDeletedView ? "primary" : "secondary"}
+          onClick={() => switchView("deleted")}
         >
           Deleted accounts
         </Button>
       </div>
 
       <Card>
-        <CardBody className={isDeletedView ? 'grid gap-3 p-4' : 'grid gap-3 p-4 sm:grid-cols-2'}>
+        <CardBody
+          className={
+            isDeletedView ? "grid gap-3 p-4" : "grid gap-3 p-4 sm:grid-cols-2"
+          }
+        >
           <FormField label="Search" htmlFor="user-search">
             <Input
               id="user-search"
-              placeholder={isDeletedView ? 'Search deleted accounts' : 'Name, email or student ID'}
+              placeholder={
+                isDeletedView
+                  ? "Search deleted accounts"
+                  : "Name, email or student ID"
+              }
               value={search}
               onChange={(event) => {
                 setSearch(event.target.value);
@@ -864,7 +918,11 @@ export function AdminUsersPage() {
           </CardBody>
         ) : (users.data?.items ?? []).length === 0 ? (
           <EmptyState
-            title={isDeletedView ? 'No deleted accounts' : 'No accounts match these filters'}
+            title={
+              isDeletedView
+                ? "No deleted accounts"
+                : "No accounts match these filters"
+            }
           />
         ) : (
           <>
@@ -892,50 +950,71 @@ export function AdminUsersPage() {
               <tbody>
                 {(users.data?.items ?? []).map((user) => (
                   <Tr key={user.id}>
-                    <Td className="text-sm font-medium text-slate-800">{user.fullName}</Td>
-                    <Td className="max-w-[16rem] break-all text-xs text-slate-600">{user.email}</Td>
+                    <Td className="text-sm font-medium text-slate-800">
+                      {user.fullName}
+                    </Td>
+                    <Td className="max-w-[16rem] break-all text-xs text-slate-600">
+                      {user.email}
+                    </Td>
                     {isDeletedView ? (
                       <>
                         <Td className="font-mono text-[11px] text-slate-500">
                           {user.id.slice(0, 8)}
                         </Td>
-                        <Td className="text-xs text-slate-500">{formatDateTime(user.updatedAt)}</Td>
+                        <Td className="text-xs text-slate-500">
+                          {formatDateTime(user.updatedAt)}
+                        </Td>
                       </>
                     ) : (
                       <>
                         <Td>
-                          <Badge tone={user.roles.includes('STUDENT') ? 'default' : 'info'}>
+                          <Badge
+                            tone={
+                              user.roles.includes("STUDENT")
+                                ? "default"
+                                : "info"
+                            }
+                          >
                             {user.roles
-                              .map((value) => ROLE_LABELS[value as RoleName] ?? value)
-                              .join(', ')}
+                              .map(
+                                (value) =>
+                                  ROLE_LABELS[value as RoleName] ?? value,
+                              )
+                              .join(", ")}
                           </Badge>
                         </Td>
                         <Td className="text-xs text-slate-600">
                           {user.departments.length > 0
-                            ? user.departments.map((entry) => entry.name).join(', ')
-                            : 'Not set'}
+                            ? user.departments
+                                .map((entry) => entry.name)
+                                .join(", ")
+                            : "Not set"}
                         </Td>
                         <Td>
                           <Badge
                             tone={
-                              user.accountStatus === 'ACTIVE'
-                                ? 'success'
-                                : user.accountStatus === 'SUSPENDED'
-                                  ? 'danger'
-                                  : 'default'
+                              user.accountStatus === "ACTIVE"
+                                ? "success"
+                                : user.accountStatus === "SUSPENDED"
+                                  ? "danger"
+                                  : "default"
                             }
                           >
-                            {user.accountStatus.replace(/_/g, ' ').toLowerCase()}
+                            {user.accountStatus
+                              .replace(/_/g, " ")
+                              .toLowerCase()}
                           </Badge>
                         </Td>
                         <Td className="text-xs text-slate-500">
-                          {user.lastLoginAt ? formatDateTime(user.lastLoginAt) : 'Never'}
+                          {user.lastLoginAt
+                            ? formatDateTime(user.lastLoginAt)
+                            : "Never"}
                         </Td>
                         <Td>
                           <div className="flex flex-wrap gap-1">
                             <Select
                               aria-label={`Change role for ${user.fullName}`}
-                              value={user.roles[0] ?? 'STUDENT'}
+                              value={user.roles[0] ?? "STUDENT"}
                               onChange={(event) =>
                                 updateRole.mutate({
                                   userId: user.id,
@@ -951,14 +1030,14 @@ export function AdminUsersPage() {
                                 </option>
                               ))}
                             </Select>
-                            {user.accountStatus === 'ACTIVE' ? (
+                            {user.accountStatus === "ACTIVE" ? (
                               <Button
                                 size="sm"
                                 variant="secondary"
                                 onClick={() =>
                                   updateStatus.mutate({
                                     userId: user.id,
-                                    accountStatus: 'SUSPENDED',
+                                    accountStatus: "SUSPENDED",
                                   })
                                 }
                               >
@@ -969,7 +1048,10 @@ export function AdminUsersPage() {
                                 size="sm"
                                 variant="secondary"
                                 onClick={() =>
-                                  updateStatus.mutate({ userId: user.id, accountStatus: 'ACTIVE' })
+                                  updateStatus.mutate({
+                                    userId: user.id,
+                                    accountStatus: "ACTIVE",
+                                  })
                                 }
                               >
                                 Activate
@@ -995,7 +1077,10 @@ export function AdminUsersPage() {
                                 size="sm"
                                 variant="danger"
                                 onClick={() =>
-                                  setDeleteTarget({ id: user.id, fullName: user.fullName })
+                                  setDeleteTarget({
+                                    id: user.id,
+                                    fullName: user.fullName,
+                                  })
                                 }
                               >
                                 Delete
@@ -1033,7 +1118,8 @@ export function AdminUsersPage() {
         target={deleteTarget}
         onClose={() => setDeleteTarget(null)}
         onSubmit={(reason) => {
-          if (deleteTarget) deleteUser.mutate({ userId: deleteTarget.id, reason });
+          if (deleteTarget)
+            deleteUser.mutate({ userId: deleteTarget.id, reason });
         }}
         pending={deleteUser.isPending}
         error={deleteUser.isError ? errorMessage(deleteUser.error) : null}
@@ -1075,17 +1161,17 @@ function DeleteUserDialog({
   pending: boolean;
   error: string | null;
 }) {
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState("");
 
   useEffect(() => {
-    if (target) setReason('');
+    if (target) setReason("");
   }, [target]);
 
   return (
     <Dialog
       open={target !== null}
       onClose={onClose}
-      title={target ? `Delete ${target.fullName}'s account` : 'Delete account'}
+      title={target ? `Delete ${target.fullName}'s account` : "Delete account"}
       description="The account is erased, but the reports it submitted and the audit trail are kept."
       footer={
         <>
@@ -1106,7 +1192,10 @@ function DeleteUserDialog({
     >
       <div className="space-y-4">
         {error ? (
-          <div role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+          <div
+            role="alert"
+            className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700"
+          >
             {error}
           </div>
         ) : null}
@@ -1124,8 +1213,8 @@ function DeleteUserDialog({
           />
         </FormField>
         <p className="text-xs text-slate-500">
-          The account holder is signed out and can no longer sign in. Their reports, replies and
-          audit entries stay in the system.
+          The account holder is signed out and can no longer sign in. Their
+          reports, replies and audit entries stay in the system.
         </p>
       </div>
     </Dialog>
@@ -1145,10 +1234,10 @@ function ResetPasswordDialog({
   pending: boolean;
   error: string | null;
 }) {
-  const [password, setPassword] = useState('');
+  const [password, setPassword] = useState("");
 
   useEffect(() => {
-    if (target) setPassword('');
+    if (target) setPassword("");
   }, [target]);
 
   const validation = passwordSchema.safeParse(password);
@@ -1161,7 +1250,7 @@ function ResetPasswordDialog({
     <Dialog
       open={target !== null}
       onClose={onClose}
-      title={target ? `Reset ${target.fullName}'s password` : 'Reset password'}
+      title={target ? `Reset ${target.fullName}'s password` : "Reset password"}
       description={
         target
           ? `Set a new password. It will be saved and emailed to ${target.email}.`
@@ -1185,7 +1274,10 @@ function ResetPasswordDialog({
     >
       <div className="space-y-4">
         {error ? (
-          <div role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+          <div
+            role="alert"
+            className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700"
+          >
             {error}
           </div>
         ) : null}
@@ -1225,11 +1317,11 @@ function InviteStaffDialog({
   departments: Department[];
   grantableRoles: RoleName[];
 }) {
-  const [email, setEmail] = useState('');
-  const [fullName, setFullName] = useState('');
-  const [role, setRole] = useState<RoleName>('OFFICER');
-  const [departmentId, setDepartmentId] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [role, setRole] = useState<RoleName>("OFFICER");
+  const [departmentId, setDepartmentId] = useState("");
+  const [password, setPassword] = useState("");
   const [setPasswordNow, setSetPasswordNow] = useState(false);
 
   const submit = () => {
@@ -1238,7 +1330,7 @@ function InviteStaffDialog({
       fullName,
       role,
       departmentId: departmentId || null,
-      departmentRole: 'OFFICER',
+      departmentRole: "OFFICER",
       ...(setPasswordNow && password ? { password } : {}),
     });
   };
@@ -1248,21 +1340,32 @@ function InviteStaffDialog({
       open={open}
       onClose={onClose}
       title="Invite a staff member"
-      description={setPasswordNow ? "Create account with a password the staff must change on first login." : "They receive an email with a link to activate their staff account."}
+      description={
+        setPasswordNow
+          ? "Create account with a password the staff must change on first login."
+          : "They receive an email with a link to activate their staff account."
+      }
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button loading={pending} onClick={submit} disabled={!email || !fullName || (setPasswordNow && !password)}>
-            {setPasswordNow ? 'Create staff account' : 'Send invitation'}
+          <Button
+            loading={pending}
+            onClick={submit}
+            disabled={!email || !fullName || (setPasswordNow && !password)}
+          >
+            {setPasswordNow ? "Create staff account" : "Send invitation"}
           </Button>
         </>
       }
     >
       <div className="space-y-3">
         {error ? (
-          <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+          <p
+            role="alert"
+            className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700"
+          >
             {error}
           </p>
         ) : null}
@@ -1288,7 +1391,7 @@ function InviteStaffDialog({
             onChange={(event) => setRole(event.target.value as RoleName)}
           >
             {grantableRoles
-              .filter((value) => value !== 'STUDENT')
+              .filter((value) => value !== "STUDENT")
               .map((value) => (
                 <option key={value} value={value}>
                   {ROLE_LABELS[value]}
@@ -1324,7 +1427,12 @@ function InviteStaffDialog({
           <span>Set a password now (user must change it on first login)</span>
         </label>
         {setPasswordNow ? (
-          <FormField label="Password" htmlFor="invite-password" required hint="User will be asked to change this on first login">
+          <FormField
+            label="Password"
+            htmlFor="invite-password"
+            required
+            hint="User will be asked to change this on first login"
+          >
             <Input
               id="invite-password"
               type="text"
@@ -1343,44 +1451,66 @@ export function AdminDepartmentsPage() {
   const departments = useDepartments();
   const [editing, setEditing] = useState<Department | null>(null);
   const [creating, setCreating] = useState(false);
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [contactEmail, setContactEmail] = useState('');
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
 
   const save = useMutation({
-    mutationFn: async (input: { id?: string; body: Record<string, unknown> }) => {
-      if (input.id) return api.patch(`/api/v1/admin/departments/${input.id}`, input.body);
-      return api.post('/api/v1/admin/departments', input.body);
+    mutationFn: async (input: {
+      id?: string;
+      body: Record<string, unknown>;
+    }) => {
+      if (input.id)
+        return api.patch(`/api/v1/admin/departments/${input.id}`, input.body);
+      return api.post("/api/v1/admin/departments", input.body);
     },
     onSuccess: () => {
-      toast.push({ tone: 'success', title: 'Department saved' });
+      toast.push({ tone: "success", title: "Department saved" });
       setEditing(null);
       setCreating(false);
-      setName('');
-      setDescription('');
-      setContactEmail('');
+      setName("");
+      setDescription("");
+      setContactEmail("");
       void departments.refetch();
     },
     onError: (error) => {
-      toast.push({ tone: 'error', title: 'Save failed', description: errorMessage(error) });
+      toast.push({
+        tone: "error",
+        title: "Save failed",
+        description: errorMessage(error),
+      });
     },
   });
 
   const saveTarget = useMutation({
-    mutationFn: (input: { departmentId: string; body: Record<string, unknown> }) =>
-      api.put(`/api/v1/admin/departments/${input.departmentId}/service-target`, input.body),
-    onSuccess: () => toast.push({ tone: 'success', title: 'Service target updated' }),
+    mutationFn: (input: {
+      departmentId: string;
+      body: Record<string, unknown>;
+    }) =>
+      api.put(
+        `/api/v1/admin/departments/${input.departmentId}/service-target`,
+        input.body,
+      ),
+    onSuccess: () =>
+      toast.push({ tone: "success", title: "Service target updated" }),
     onError: (error) =>
-      toast.push({ tone: 'error', title: 'Update failed', description: errorMessage(error) }),
+      toast.push({
+        tone: "error",
+        title: "Update failed",
+        description: errorMessage(error),
+      }),
   });
 
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Departments</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+            Departments
+          </h1>
           <p className="text-sm text-slate-500">
-            Each department owns a queue, a service target and its category list.
+            Each department owns a queue, a service target and its category
+            list.
           </p>
         </div>
         <Button
@@ -1416,18 +1546,22 @@ export function AdminDepartmentsPage() {
             <tbody>
               {(departments.data?.items ?? []).map((department) => (
                 <Tr key={department.id}>
-                  <Td className="text-sm font-medium text-slate-800">{department.name}</Td>
-                  <Td className="text-xs text-slate-500">{department.code ?? 'Not set'}</Td>
+                  <Td className="text-sm font-medium text-slate-800">
+                    {department.name}
+                  </Td>
+                  <Td className="text-xs text-slate-500">
+                    {department.code ?? "Not set"}
+                  </Td>
                   <Td>{department.staffCount}</Td>
                   <Td>{department.categoryCount}</Td>
                   <Td className="text-xs text-slate-600">
                     {department.serviceTarget
                       ? `${formatMinutesAsDuration(department.serviceTarget.firstResponseMinutes)} response · ${formatMinutesAsDuration(department.serviceTarget.resolutionMinutes)} resolution`
-                      : 'Default'}
+                      : "Default"}
                   </Td>
                   <Td>
-                    <Badge tone={department.isActive ? 'success' : 'default'}>
-                      {department.isActive ? 'Active' : 'Inactive'}
+                    <Badge tone={department.isActive ? "success" : "default"}>
+                      {department.isActive ? "Active" : "Inactive"}
                     </Badge>
                   </Td>
                   <Td>
@@ -1439,15 +1573,20 @@ export function AdminDepartmentsPage() {
                           setEditing(department);
                           setCreating(false);
                           setName(department.name);
-                          setDescription(department.description ?? '');
-                          setContactEmail(department.contactEmail ?? '');
+                          setDescription(department.description ?? "");
+                          setContactEmail(department.contactEmail ?? "");
                         }}
                       >
                         Edit
                       </Button>
                       <ServiceTargetDialog
                         department={department}
-                        onSave={(body) => saveTarget.mutate({ departmentId: department.id, body })}
+                        onSave={(body) =>
+                          saveTarget.mutate({
+                            departmentId: department.id,
+                            body,
+                          })
+                        }
                         pending={saveTarget.isPending}
                       />
                     </div>
@@ -1465,7 +1604,7 @@ export function AdminDepartmentsPage() {
           setCreating(false);
           setEditing(null);
         }}
-        title={editing ? 'Edit department' : 'New department'}
+        title={editing ? "Edit department" : "New department"}
         footer={
           <>
             <Button
@@ -1537,12 +1676,18 @@ function ServiceTargetDialog({
 }) {
   const [open, setOpen] = useState(false);
   const target = department.serviceTarget;
-  const [firstResponse, setFirstResponse] = useState(String(target?.firstResponseMinutes ?? 480));
-  const [resolution, setResolution] = useState(String(target?.resolutionMinutes ?? 4320));
+  const [firstResponse, setFirstResponse] = useState(
+    String(target?.firstResponseMinutes ?? 480),
+  );
+  const [resolution, setResolution] = useState(
+    String(target?.resolutionMinutes ?? 4320),
+  );
   const [reminderInterval, setReminderInterval] = useState(
     String(target?.reminderIntervalMinutes ?? 120),
   );
-  const [maxReminders, setMaxReminders] = useState(String(target?.maxReminders ?? 8));
+  const [maxReminders, setMaxReminders] = useState(
+    String(target?.maxReminders ?? 8),
+  );
   const [escalationAfter, setEscalationAfter] = useState(
     String(target?.escalationAfterReminders ?? 3),
   );
@@ -1582,7 +1727,11 @@ function ServiceTargetDialog({
         }
       >
         <div className="space-y-3">
-          <FormField label="First response (minutes)" htmlFor="target-first-response" required>
+          <FormField
+            label="First response (minutes)"
+            htmlFor="target-first-response"
+            required
+          >
             <Input
               id="target-first-response"
               type="number"
@@ -1591,7 +1740,11 @@ function ServiceTargetDialog({
               onChange={(event) => setFirstResponse(event.target.value)}
             />
           </FormField>
-          <FormField label="Resolution (minutes)" htmlFor="target-resolution" required>
+          <FormField
+            label="Resolution (minutes)"
+            htmlFor="target-resolution"
+            required
+          >
             <Input
               id="target-resolution"
               type="number"
@@ -1600,7 +1753,10 @@ function ServiceTargetDialog({
               onChange={(event) => setResolution(event.target.value)}
             />
           </FormField>
-          <FormField label="Reminder interval (minutes)" htmlFor="target-reminder">
+          <FormField
+            label="Reminder interval (minutes)"
+            htmlFor="target-reminder"
+          >
             <Input
               id="target-reminder"
               type="number"
@@ -1618,7 +1774,10 @@ function ServiceTargetDialog({
               onChange={(event) => setMaxReminders(event.target.value)}
             />
           </FormField>
-          <FormField label="Escalate after reminders" htmlFor="target-escalation">
+          <FormField
+            label="Escalate after reminders"
+            htmlFor="target-escalation"
+          >
             <Input
               id="target-escalation"
               type="number"
@@ -1642,23 +1801,31 @@ export function AdminCategoriesPage() {
     name: string;
     departmentId: string;
   } | null>(null);
-  const [name, setName] = useState('');
-  const [departmentId, setDepartmentId] = useState('');
+  const [name, setName] = useState("");
+  const [departmentId, setDepartmentId] = useState("");
 
   const save = useMutation({
-    mutationFn: async (input: { id?: string; body: Record<string, unknown> }) => {
-      if (input.id) return api.patch(`/api/v1/admin/categories/${input.id}`, input.body);
-      return api.post('/api/v1/admin/categories', input.body);
+    mutationFn: async (input: {
+      id?: string;
+      body: Record<string, unknown>;
+    }) => {
+      if (input.id)
+        return api.patch(`/api/v1/admin/categories/${input.id}`, input.body);
+      return api.post("/api/v1/admin/categories", input.body);
     },
     onSuccess: () => {
-      toast.push({ tone: 'success', title: 'Category saved' });
+      toast.push({ tone: "success", title: "Category saved" });
       setEditing(null);
-      setName('');
-      setDepartmentId('');
+      setName("");
+      setDepartmentId("");
       void categories.refetch();
     },
     onError: (error) => {
-      toast.push({ tone: 'error', title: 'Save failed', description: errorMessage(error) });
+      toast.push({
+        tone: "error",
+        title: "Save failed",
+        description: errorMessage(error),
+      });
     },
   });
 
@@ -1666,14 +1833,17 @@ export function AdminCategoriesPage() {
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Categories</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+            Categories
+          </h1>
           <p className="text-sm text-slate-500">
-            Categories drive routing and the options students see when reporting.
+            Categories drive routing and the options students see when
+            reporting.
           </p>
         </div>
         <Button
           onClick={() => {
-            setEditing({ name: '', departmentId: '' });
+            setEditing({ name: "", departmentId: "" });
           }}
         >
           New category
@@ -1702,15 +1872,19 @@ export function AdminCategoriesPage() {
             <tbody>
               {(categories.data?.items ?? []).map((category) => (
                 <Tr key={category.id}>
-                  <Td className="text-sm font-medium text-slate-800">{category.name}</Td>
-                  <Td className="text-sm">{category.departmentName ?? 'Not set'}</Td>
+                  <Td className="text-sm font-medium text-slate-800">
+                    {category.name}
+                  </Td>
+                  <Td className="text-sm">
+                    {category.departmentName ?? "Not set"}
+                  </Td>
                   <Td>
                     <Badge tone="default">{category.defaultPriority}</Badge>
                   </Td>
-                  <Td>{category.isSensitive ? 'Yes' : 'No'}</Td>
+                  <Td>{category.isSensitive ? "Yes" : "No"}</Td>
                   <Td>
-                    <Badge tone={category.isActive ? 'success' : 'default'}>
-                      {category.isActive ? 'Active' : 'Inactive'}
+                    <Badge tone={category.isActive ? "success" : "default"}>
+                      {category.isActive ? "Active" : "Inactive"}
                     </Badge>
                   </Td>
                   <Td>
@@ -1721,10 +1895,10 @@ export function AdminCategoriesPage() {
                         setEditing({
                           id: category.id,
                           name: category.name,
-                          departmentId: category.departmentId ?? '',
+                          departmentId: category.departmentId ?? "",
                         });
                         setName(category.name);
-                        setDepartmentId(category.departmentId ?? '');
+                        setDepartmentId(category.departmentId ?? "");
                       }}
                     >
                       Edit
@@ -1740,7 +1914,7 @@ export function AdminCategoriesPage() {
       <Dialog
         open={editing !== null}
         onClose={() => setEditing(null)}
-        title={editing?.id ? 'Edit category' : 'New category'}
+        title={editing?.id ? "Edit category" : "New category"}
         footer={
           <>
             <Button variant="secondary" onClick={() => setEditing(null)}>
@@ -1791,15 +1965,22 @@ export function AdminCategoriesPage() {
 
 export function AdminAuditPage() {
   const [page, setPage] = useState(1);
-  const [action, setAction] = useState('');
-  const logs = useAuditLogs({ page, pageSize: 25, action: action || undefined });
+  const [action, setAction] = useState("");
+  const logs = useAuditLogs({
+    page,
+    pageSize: 25,
+    action: action || undefined,
+  });
 
   return (
     <div className="space-y-5">
       <header>
-        <h1 className="text-xl font-semibold tracking-tight text-slate-900">Audit trail</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+          Audit trail
+        </h1>
         <p className="text-sm text-slate-500">
-          Every privileged action is recorded with the actor, the target and the request metadata.
+          Every privileged action is recorded with the actor, the target and the
+          request metadata.
         </p>
       </header>
 
@@ -1843,17 +2024,21 @@ export function AdminAuditPage() {
               <tbody>
                 {(logs.data?.items ?? []).map((entry) => (
                   <Tr key={entry.id}>
-                    <Td className="text-xs text-slate-500">{formatDateTime(entry.createdAt)}</Td>
-                    <Td className="text-sm">{entry.actor?.fullName ?? 'System'}</Td>
+                    <Td className="text-xs text-slate-500">
+                      {formatDateTime(entry.createdAt)}
+                    </Td>
+                    <Td className="text-sm">
+                      {entry.actor?.fullName ?? "System"}
+                    </Td>
                     <Td>
                       <Badge tone="info">{entry.action}</Badge>
                     </Td>
                     <Td className="text-xs text-slate-600">
                       {entry.entityType}
-                      {entry.entityId ? ` · ${entry.entityId.slice(0, 8)}` : ''}
+                      {entry.entityId ? ` · ${entry.entityId.slice(0, 8)}` : ""}
                     </Td>
                     <Td className="max-w-md truncate text-xs text-slate-500">
-                      {entry.details || 'None'}
+                      {entry.details || "None"}
                     </Td>
                   </Tr>
                 ))}
@@ -1873,7 +2058,7 @@ export function AdminAuditPage() {
 }
 
 function toDateInput(value: string | Date): string {
-  const date = typeof value === 'string' ? new Date(value) : value;
+  const date = typeof value === "string" ? new Date(value) : value;
   return date.toISOString().slice(0, 10);
 }
 
@@ -1894,9 +2079,9 @@ export function AdminAcademicPeriodsPage() {
   const [editing, setEditing] = useState<AcademicPeriod | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AcademicPeriod | null>(null);
   const [academicYear, setAcademicYear] = useState(defaultAcademicYear);
-  const [semester, setSemester] = useState<SemesterTerm>('FIRST');
-  const [startsAt, setStartsAt] = useState('');
-  const [endsAt, setEndsAt] = useState('');
+  const [semester, setSemester] = useState<SemesterTerm>("FIRST");
+  const [startsAt, setStartsAt] = useState("");
+  const [endsAt, setEndsAt] = useState("");
   const [isCurrent, setIsCurrent] = useState(false);
 
   const openCreate = () => {
@@ -1905,7 +2090,7 @@ export function AdminAcademicPeriodsPage() {
     end.setMonth(end.getMonth() + 4);
     setEditing(null);
     setAcademicYear(defaultAcademicYear());
-    setSemester('FIRST');
+    setSemester("FIRST");
     setStartsAt(toDateInput(start));
     setEndsAt(toDateInput(end));
     setIsCurrent(false);
@@ -1936,20 +2121,36 @@ export function AdminAcademicPeriodsPage() {
     };
     const onSuccess = () => {
       setOpen(false);
-      toast.push({ tone: 'success', title: editing ? 'Period updated' : 'Period added' });
+      toast.push({
+        tone: "success",
+        title: editing ? "Period updated" : "Period added",
+      });
     };
     const onError = (error: unknown) => {
-      toast.push({ tone: 'error', title: 'Save failed', description: errorMessage(error) });
+      toast.push({
+        tone: "error",
+        title: "Save failed",
+        description: errorMessage(error),
+      });
     };
-    if (editing) updatePeriod.mutate({ id: editing.id, body }, { onSuccess, onError });
+    if (editing)
+      updatePeriod.mutate({ id: editing.id, body }, { onSuccess, onError });
     else createPeriod.mutate(body, { onSuccess, onError });
   };
 
   const activate = (period: AcademicPeriod) => {
     setCurrent.mutate(period.id, {
-      onSuccess: () => toast.push({ tone: 'success', title: `${period.label} is now current` }),
+      onSuccess: () =>
+        toast.push({
+          tone: "success",
+          title: `${period.label} is now current`,
+        }),
       onError: (error) =>
-        toast.push({ tone: 'error', title: 'Update failed', description: errorMessage(error) }),
+        toast.push({
+          tone: "error",
+          title: "Update failed",
+          description: errorMessage(error),
+        }),
     });
   };
 
@@ -1957,15 +2158,21 @@ export function AdminAcademicPeriodsPage() {
     deletePeriod.mutate(period.id, {
       onSuccess: () => {
         setDeleteTarget(null);
-        toast.push({ tone: 'success', title: 'Period deleted' });
+        toast.push({ tone: "success", title: "Period deleted" });
       },
       onError: (error) =>
-        toast.push({ tone: 'error', title: 'Delete failed', description: errorMessage(error) }),
+        toast.push({
+          tone: "error",
+          title: "Delete failed",
+          description: errorMessage(error),
+        }),
     });
   };
 
-  if (periods.isLoading) return <LoadingState label="Loading academic periods…" />;
-  if (periods.isError) return <ErrorState description={errorMessage(periods.error)} />;
+  if (periods.isLoading)
+    return <LoadingState label="Loading academic periods…" />;
+  if (periods.isError)
+    return <ErrorState description={errorMessage(periods.error)} />;
 
   const items = periods.data?.items ?? [];
   const current = periods.data?.current ?? null;
@@ -1977,23 +2184,27 @@ export function AdminAcademicPeriodsPage() {
           Academic periods
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Set the academic year and semester everyone reports under. New reports are filed into the
-          current period automatically, and dashboards and exports can be filtered by period.
+          Set the academic year and semester everyone reports under. New reports
+          are filed into the current period automatically, and dashboards and
+          exports can be filtered by period.
         </p>
       </header>
 
       <Card className="border-indigo-200 bg-indigo-50/50 dark:border-indigo-900 dark:bg-indigo-950/30">
         <CardBody className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="flex items-center gap-3">
-            <CalendarRange className="h-5 w-5 text-indigo-600 dark:text-indigo-400" aria-hidden />
+            <CalendarRange
+              className="h-5 w-5 text-indigo-600 dark:text-indigo-400"
+              aria-hidden
+            />
             <div>
               <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                {current ? current.label : 'No current period'}
+                {current ? current.label : "No current period"}
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {current
                   ? `${current.ticketCount} reports filed in this period.`
-                  : 'Add a period and set it as current so new reports are filed correctly.'}
+                  : "Add a period and set it as current so new reports are filed correctly."}
               </p>
             </div>
           </div>
@@ -2030,7 +2241,9 @@ export function AdminAcademicPeriodsPage() {
                       <span className="font-medium text-slate-900 dark:text-white">
                         {period.label}
                       </span>
-                      {period.isCurrent ? <Badge tone="success">Current</Badge> : null}
+                      {period.isCurrent ? (
+                        <Badge tone="success">Current</Badge>
+                      ) : null}
                     </div>
                   </Td>
                   <Td className="whitespace-nowrap text-slate-600 dark:text-slate-300">
@@ -2051,7 +2264,11 @@ export function AdminAcademicPeriodsPage() {
                           Set current
                         </Button>
                       ) : null}
-                      <Button size="sm" variant="secondary" onClick={() => openEdit(period)}>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => openEdit(period)}
+                      >
                         Edit
                       </Button>
                       <Button
@@ -2060,10 +2277,10 @@ export function AdminAcademicPeriodsPage() {
                         disabled={period.isCurrent || period.ticketCount > 0}
                         title={
                           period.isCurrent
-                            ? 'Set another period as current first'
+                            ? "Set another period as current first"
                             : period.ticketCount > 0
-                              ? 'Periods with reports cannot be deleted'
-                              : 'Delete this period'
+                              ? "Periods with reports cannot be deleted"
+                              : "Delete this period"
                         }
                         onClick={() => setDeleteTarget(period)}
                       >
@@ -2081,7 +2298,7 @@ export function AdminAcademicPeriodsPage() {
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
-        title={editing ? 'Edit academic period' : 'Add academic period'}
+        title={editing ? "Edit academic period" : "Add academic period"}
         description="Dates decide the export range. The current period receives every new report."
         footer={
           <>
@@ -2090,10 +2307,16 @@ export function AdminAcademicPeriodsPage() {
             </Button>
             <Button
               loading={createPeriod.isPending || updatePeriod.isPending}
-              disabled={!academicYear || !startsAt || !endsAt || !yearValid || !datesValid}
+              disabled={
+                !academicYear ||
+                !startsAt ||
+                !endsAt ||
+                !yearValid ||
+                !datesValid
+              }
               onClick={save}
             >
-              {editing ? 'Save changes' : 'Add period'}
+              {editing ? "Save changes" : "Add period"}
             </Button>
           </>
         }
@@ -2104,7 +2327,11 @@ export function AdminAcademicPeriodsPage() {
             htmlFor="period-year"
             required
             hint="For example 2026/2027"
-            error={academicYear && !yearValid ? 'Use the format 2026/2027.' : undefined}
+            error={
+              academicYear && !yearValid
+                ? "Use the format 2026/2027."
+                : undefined
+            }
           >
             <Input
               id="period-year"
@@ -2117,7 +2344,9 @@ export function AdminAcademicPeriodsPage() {
             <Select
               id="period-semester"
               value={semester}
-              onChange={(event) => setSemester(event.target.value as SemesterTerm)}
+              onChange={(event) =>
+                setSemester(event.target.value as SemesterTerm)
+              }
             >
               {SEMESTER_TERMS.map((term) => (
                 <option key={term} value={term}>
@@ -2140,7 +2369,11 @@ export function AdminAcademicPeriodsPage() {
               label="Ends"
               htmlFor="period-end"
               required
-              error={startsAt && endsAt && !datesValid ? 'Choose a date after the start.' : undefined}
+              error={
+                startsAt && endsAt && !datesValid
+                  ? "Choose a date after the start."
+                  : undefined
+              }
             >
               <Input
                 id="period-end"
@@ -2184,7 +2417,8 @@ export function AdminAcademicPeriodsPage() {
         }
       >
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          {deleteTarget?.label} has no reports attached, so it can be removed safely.
+          {deleteTarget?.label} has no reports attached, so it can be removed
+          safely.
         </p>
       </Dialog>
     </div>
@@ -2195,24 +2429,34 @@ export function AdminReportsPage() {
   const toast = useToast();
   const departments = useDepartments();
   const periods = useAcademicPeriods();
-  const [type, setType] = useState<'tickets' | 'analytics' | 'notifications' | 'audit'>('tickets');
-  const [format, setFormat] = useState<'csv' | 'json'>('csv');
-  const [departmentId, setDepartmentId] = useState('');
-  const [periodId, setPeriodId] = useState('');
+  const [type, setType] = useState<
+    "tickets" | "analytics" | "notifications" | "audit"
+  >("tickets");
+  const [format, setFormat] = useState<"csv" | "json">("csv");
+  const [departmentId, setDepartmentId] = useState("");
+  const [periodId, setPeriodId] = useState("");
 
   const runExport = async () => {
     try {
       const params = new URLSearchParams({ type, format });
-      if (departmentId) params.set('departmentId', departmentId);
-      if (periodId) params.set('academicPeriodId', periodId);
-      const payload = await api.get<{ csv?: string; rows?: Record<string, unknown>[] }>(
-        `/api/v1/admin/reports?${params.toString()}`,
-      );
+      if (departmentId) params.set("departmentId", departmentId);
+      if (periodId) params.set("academicPeriodId", periodId);
+      const payload = await api.get<{
+        csv?: string;
+        rows?: Record<string, unknown>[];
+      }>(`/api/v1/admin/reports?${params.toString()}`);
       const csv = payload.csv ?? toCsv(payload.rows ?? []);
-      downloadCsv(csv, `campus-resolve-${type}-${new Date().toISOString().slice(0, 10)}.csv`);
-      toast.push({ tone: 'success', title: 'Export downloaded' });
+      downloadCsv(
+        csv,
+        `campus-resolve-${type}-${new Date().toISOString().slice(0, 10)}.csv`,
+      );
+      toast.push({ tone: "success", title: "Export downloaded" });
     } catch (error) {
-      toast.push({ tone: 'error', title: 'Export failed', description: errorMessage(error) });
+      toast.push({
+        tone: "error",
+        title: "Export failed",
+        description: errorMessage(error),
+      });
     }
   };
 
@@ -2223,7 +2467,8 @@ export function AdminReportsPage() {
           Reports &amp; exports
         </h1>
         <p className="text-sm text-slate-500">
-          Exports contain ticket metadata only. Student contact details are never included.
+          Exports contain ticket metadata only. Student contact details are
+          never included.
         </p>
       </header>
 
@@ -2246,13 +2491,19 @@ export function AdminReportsPage() {
             <Select
               id="export-format"
               value={format}
-              onChange={(event) => setFormat(event.target.value as typeof format)}
+              onChange={(event) =>
+                setFormat(event.target.value as typeof format)
+              }
             >
               <option value="csv">CSV</option>
               <option value="json">JSON</option>
             </Select>
           </FormField>
-          <FormField label="Department" htmlFor="export-department" hint="Optional">
+          <FormField
+            label="Department"
+            htmlFor="export-department"
+            hint="Optional"
+          >
             <Select
               id="export-department"
               value={departmentId}
@@ -2280,7 +2531,7 @@ export function AdminReportsPage() {
               {(periods.data?.items ?? []).map((period) => (
                 <option key={period.id} value={period.id}>
                   {period.label}
-                  {period.isCurrent ? ' (current)' : ''}
+                  {period.isCurrent ? " (current)" : ""}
                 </option>
               ))}
             </Select>
@@ -2293,22 +2544,24 @@ export function AdminReportsPage() {
 }
 
 function toCsv(rows: Record<string, unknown>[]): string {
-  if (rows.length === 0) return '';
+  if (rows.length === 0) return "";
   const headers = Object.keys(rows[0]!);
   const escape = (value: unknown): string => {
-    const text = value === null || value === undefined ? '' : String(value);
+    const text = value === null || value === undefined ? "" : String(value);
     return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   return [
-    headers.join(','),
-    ...rows.map((row) => headers.map((header) => escape(row[header])).join(',')),
-  ].join('\n');
+    headers.join(","),
+    ...rows.map((row) =>
+      headers.map((header) => escape(row[header])).join(","),
+    ),
+  ].join("\n");
 }
 
 function downloadCsv(csv: string, filename: string): void {
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
+  const link = document.createElement("a");
   link.href = url;
   link.download = filename;
   document.body.appendChild(link);
@@ -2320,31 +2573,39 @@ function downloadCsv(csv: string, filename: string): void {
 export function AdminSettingsPage() {
   const toast = useToast();
   const settings = useSettings();
-  const [institutionName, setInstitutionName] = useState('');
-  const [supportEmail, setSupportEmail] = useState('');
+  const [institutionName, setInstitutionName] = useState("");
+  const [supportEmail, setSupportEmail] = useState("");
   const [remindersPaused, setRemindersPaused] = useState(false);
   const [allowOfficerSelection, setAllowOfficerSelection] = useState(true);
 
   const current = settings.data?.settings;
 
   const save = useMutation({
-    mutationFn: (body: Record<string, unknown>) => api.patch('/api/v1/admin/settings', body),
+    mutationFn: (body: Record<string, unknown>) =>
+      api.patch("/api/v1/admin/settings", body),
     onSuccess: () => {
-      toast.push({ tone: 'success', title: 'Settings saved' });
+      toast.push({ tone: "success", title: "Settings saved" });
       void settings.refetch();
     },
     onError: (error) => {
-      toast.push({ tone: 'error', title: 'Save failed', description: errorMessage(error) });
+      toast.push({
+        tone: "error",
+        title: "Save failed",
+        description: errorMessage(error),
+      });
     },
   });
 
   if (settings.isLoading) return <LoadingState label="Loading settings…" />;
-  if (settings.isError) return <ErrorState description={errorMessage(settings.error)} />;
+  if (settings.isError)
+    return <ErrorState description={errorMessage(settings.error)} />;
 
   return (
     <div className="space-y-5">
       <header>
-        <h1 className="text-xl font-semibold tracking-tight text-slate-900">System settings</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+          System settings
+        </h1>
         <p className="text-sm text-slate-500">
           Institution-wide defaults for routing, reminders and retention.
         </p>
@@ -2356,7 +2617,7 @@ export function AdminSettingsPage() {
           <FormField label="Institution name" htmlFor="setting-name">
             <Input
               id="setting-name"
-              defaultValue={current?.institutionName ?? ''}
+              defaultValue={current?.institutionName ?? ""}
               onChange={(event) => setInstitutionName(event.target.value)}
             />
           </FormField>
@@ -2364,7 +2625,7 @@ export function AdminSettingsPage() {
             <Input
               id="setting-support"
               type="email"
-              defaultValue={current?.supportEmail ?? ''}
+              defaultValue={current?.supportEmail ?? ""}
               onChange={(event) => setSupportEmail(event.target.value)}
             />
           </FormField>
@@ -2376,8 +2637,8 @@ export function AdminSettingsPage() {
               onChange={(event) => setRemindersPaused(event.target.checked)}
             />
             <span>
-              Pause all reminders and escalation emails. Reports keep their state, but no reminder
-              is sent until this is turned off.
+              Pause all reminders and escalation emails. Reports keep their
+              state, but no reminder is sent until this is turned off.
             </span>
           </label>
           <label className="flex items-start gap-2 text-sm text-slate-700">
@@ -2385,9 +2646,13 @@ export function AdminSettingsPage() {
               type="checkbox"
               className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-600"
               defaultChecked={current?.allowStudentOfficerSelection ?? true}
-              onChange={(event) => setAllowOfficerSelection(event.target.checked)}
+              onChange={(event) =>
+                setAllowOfficerSelection(event.target.checked)
+              }
             />
-            <span>Allow students to nominate a specific responsible officer.</span>
+            <span>
+              Allow students to nominate a specific responsible officer.
+            </span>
           </label>
           <Button
             loading={save.isPending}
@@ -2413,10 +2678,15 @@ export function AdminSettingsPage() {
         <CardBody>
           <dl className="grid gap-2 text-sm sm:grid-cols-2">
             {Object.entries(current ?? {}).map(([key, value]) => (
-              <div key={key} className="flex justify-between border-b border-slate-100 pb-1">
+              <div
+                key={key}
+                className="flex justify-between border-b border-slate-100 pb-1"
+              >
                 <dt className="text-slate-500">{key}</dt>
                 <dd className="max-w-[60%] truncate text-right text-slate-800">
-                  {typeof value === 'object' ? JSON.stringify(value) : String(value)}
+                  {typeof value === "object"
+                    ? JSON.stringify(value)
+                    : String(value)}
                 </dd>
               </div>
             ))}
