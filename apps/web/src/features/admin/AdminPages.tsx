@@ -239,7 +239,7 @@ export function AdminDashboardPage() {
               aria-label="Academic period"
               value={periodChoice}
               onChange={(event) => setPeriodChoice(event.target.value)}
-              className="h-9 w-48 border-white/25 bg-white/95 text-sm text-slate-800 shadow-sm backdrop-blur focus:border-white focus:ring-white/40"
+              className="h-9 w-48 border-white/25 bg-white/95 text-sm text-slate-800 shadow-sm backdrop-blur focus:border-white focus:ring-white/40 dark:border-white/20 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-white/60"
             >
               <option value="current">
                 {currentPeriod
