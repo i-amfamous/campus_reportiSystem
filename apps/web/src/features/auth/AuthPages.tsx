@@ -149,10 +149,7 @@ function GoogleSignInButton({
     );
   }
   return (
-    <div
-      ref={buttonRef}
-      className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
-    />
+    <div ref={buttonRef} className="flex min-h-11 w-full justify-center" />
   );
 }
 function GoogleMark() {
