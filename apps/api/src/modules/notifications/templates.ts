@@ -59,7 +59,7 @@ function formatDate(value: Date | undefined): string {
 
 function truncate(value: string, length = 600): string {
   if (value.length <= length) return value;
-  return `${value.slice(0, length)}…`;
+  return `${value.slice(0, length)}...`;
 }
 
 export function ticketLink(
@@ -140,14 +140,23 @@ const SUBJECTS: Record<NotificationType, (ctx: TemplateContext) => string> = {
 
 function layout(ctx: TemplateContext, bodyHtml: string): string {
   return `<!doctype html>
-<html><body style="margin:0;padding:24px;background:#f1f5f9;font-family:Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0f172a">
-  <table role="presentation" style="max-width:640px;margin:0 auto;background:#ffffff;border-radius:12px;padding:28px">
-    <tr><td>
-      <p style="margin:0 0 4px;font-size:13px;color:#475569;letter-spacing:.06em;text-transform:uppercase">${escapeHtml(ctx.institutionName)} · Campus Resolve</p>
-      <h1 style="margin:0 0 16px;font-size:20px;line-height:1.3">${escapeHtml(ctx.actionLabel ?? "Notification")}</h1>
-      ${bodyHtml}
-      ${buttonHtml(ctx)}
-      <p style="margin:28px 0 0;font-size:12px;color:#64748b">This is an automated message from Campus Resolve. Please do not reply to this email.</p>
+<html><body style="margin:0;padding:0;background:#eef2f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e293b">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2f7;padding:36px 16px">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">
+        <tr><td style="padding:0 6px 18px">
+          <span style="font-size:19px;font-weight:700;color:#0f172a;letter-spacing:-0.3px">Campus Resolve</span>
+        </td></tr>
+        <tr><td style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:38px 36px 34px">
+          <h1 style="margin:0 0 18px;font-size:22px;line-height:1.32;color:#0f172a;font-weight:700">${escapeHtml(ctx.actionLabel ?? "Notification")}</h1>
+          <div style="font-size:15px;line-height:1.65;color:#334155">${bodyHtml}</div>
+          ${buttonHtml(ctx)}
+        </td></tr>
+        <tr><td style="padding:20px 8px 0;font-size:12px;line-height:1.6;color:#94a3b8">
+          <p style="margin:0">This message was sent automatically by Campus Resolve for ${escapeHtml(ctx.institutionName)}.</p>
+          <p style="margin:6px 0 0">Please do not reply to this email.</p>
+        </td></tr>
+      </table>
     </td></tr>
   </table>
 </body></html>`;
@@ -167,12 +176,14 @@ function ticketSummaryHtml(ctx: TemplateContext): string {
   if (ctx.ticket.nextAction) rows.push(["Next action", ctx.ticket.nextAction]);
   if (ctx.dueAt) rows.push(["Due", formatDate(ctx.dueAt)]);
 
-  return `<table role="presentation" style="width:100%;border-collapse:collapse;font-size:14px">
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0;border:1px solid #e2e8f0;border-radius:12px;border-collapse:separate;overflow:hidden;font-size:14px">
     ${rows
       .map(
-        ([label, value]) =>
-          `<tr><td style="padding:6px 12px 6px 0;color:#64748b;white-space:nowrap;vertical-align:top">${escapeHtml(label)}</td>
-           <td style="padding:6px 0;color:#0f172a;font-weight:600">${escapeHtml(value)}</td></tr>`,
+        ([label, value], index) =>
+          `<tr style="background:${index % 2 === 0 ? "#f8fafc" : "#ffffff"}">
+            <td style="padding:10px 14px;color:#64748b;white-space:nowrap;vertical-align:top;width:38%">${escapeHtml(label)}</td>
+            <td style="padding:10px 14px;color:#0f172a;font-weight:600">${escapeHtml(value)}</td>
+          </tr>`,
       )
       .join("")}
   </table>`;
@@ -203,8 +214,12 @@ function ticketSummaryText(ctx: TemplateContext): string {
 
 function buttonHtml(ctx: TemplateContext): string {
   if (!ctx.actionUrl) return "";
-  return `<p style="margin:22px 0 0"><a href="${escapeHtml(ctx.actionUrl)}" style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;padding:11px 18px;border-radius:8px;font-size:14px;font-weight:600">${escapeHtml(ctx.actionLabel ?? "Open Campus Resolve")}</a></p>
-  <p style="margin:10px 0 0;font-size:12px;color:#64748b">Or paste this link into your browser: ${escapeHtml(ctx.actionUrl)}</p>`;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:26px 0 0">
+    <tr><td style="border-radius:10px;background:#1d4ed8">
+      <a href="${escapeHtml(ctx.actionUrl)}" style="display:inline-block;color:#ffffff;text-decoration:none;padding:13px 24px;border-radius:10px;font-size:15px;font-weight:600">${escapeHtml(ctx.actionLabel ?? "Open Campus Resolve")}</a>
+    </td></tr>
+  </table>
+  <p style="margin:14px 0 0;font-size:12px;line-height:1.6;color:#94a3b8">If the button does not work, paste this link into your browser:<br/><span style="color:#64748b;word-break:break-all">${escapeHtml(ctx.actionUrl)}</span></p>`;
 }
 
 function buttonText(ctx: TemplateContext): string {
