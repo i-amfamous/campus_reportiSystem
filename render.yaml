@@ -40,7 +40,7 @@ services:
       - key: PORT
         value: 80
       - key: API_PROXY_URL
-        value: https://campus-resolve-api-30mh.onrender.com
+        value: https://campus-resolve-api-62pj.onrender.com
       - key: VITE_GOOGLE_CLIENT_ID
         sync: false
 
@@ -83,7 +83,9 @@ services:
       - key: SUPPORT_EMAIL
         value: support@campusresolve.edu.gh
       - key: EMAIL_PROVIDER
-        value: console
+        value: brevo
+      - key: BREVO_API_KEY
+        sync: false
       - key: EMAIL_FROM_NAME
         value: Campus Resolve
       - key: EMAIL_FROM_ADDRESS

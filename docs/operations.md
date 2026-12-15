@@ -190,7 +190,7 @@ It was created with the Render CLI (`render postgres create`,
 | Resource              | Type                | Plan | URL / address                                   |
 | --------------------- | ------------------- | ---- | ----------------------------------------------- |
 | `campus-resolve-web`  | web service (Docker) | free | https://campus-resolve-web.onrender.com          |
-| `campus-resolve-api`  | web service (Node)   | free | https://campus-resolve-api-30mh.onrender.com     |
+| `campus-resolve-api`  | web service (Node)   | free | https://campus-resolve-api-62pj.onrender.com     |
 | `campus-resolve-db`   | Render Postgres 16   | free | internal host `dpg-dcg9jpq9lscs73c291k0-a`       |
 
 **One origin.** The browser only talks to `campus-resolve-web`. Its nginx
