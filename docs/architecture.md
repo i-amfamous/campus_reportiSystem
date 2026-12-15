@@ -208,8 +208,9 @@ Cross-agent contracts to respect:
 
 ## 8. Assumptions (recorded, not blocking)
 
-1. **Institutional email domain** — `live.gctu.edu.gh`. The student identifier is the numeric part of
-   the address (e.g. `12345678@live.gctu.edu.gh`). The domain is configuration
+1. **Email domain** - any valid email address may register (institutional or personal). The
+   student identifier is the numeric part of the address when the local part is numeric
+   (e.g. `12345678@live.gctu.edu.gh`). Institution domains are configuration
    (`INSTITUTION_EMAIL_DOMAINS`), never hardcoded in business logic.
 2. **Student ID** — derived from the email local-part when the local part is numeric; students may
    also state it explicitly. Making the student ID mandatory is an institutional decision.
@@ -240,7 +241,7 @@ proceed:
 | ID  | Decision                                                              | Default applied                                                               |
 | --- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | D1  | Mandatory vs optional student ID                                      | Optional; derived from the email local-part when numeric                      |
-| D2  | Official institutional email domains                                  | `live.gctu.edu.gh` only, configured through `INSTITUTION_EMAIL_DOMAINS`       |
+| D2  | Official institutional email domains                                  | None required: any valid email address may register; `INSTITUTION_EMAIL_DOMAINS` lists institution domains for reference |
 | D3  | Whether officers may self-select in the student form                  | Enabled, restricted to the chosen department                                  |
 | D4  | Service targets per department (first response / resolution)          | 8h / 72h wall-clock, reminder interval 120 min                                |
 | D5  | Escalation recipients per department                                  | Department head, then administrator                                           |

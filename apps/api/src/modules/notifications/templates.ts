@@ -20,6 +20,7 @@ export interface TemplateContext {
   appUrl: string;
   institutionName: string;
   recipientName: string;
+  supportEmail?: string | undefined;
   ticket?: TemplateTicket | undefined;
   actorName?: string | undefined;
   messageBody?: string | undefined;
@@ -154,7 +155,7 @@ function layout(ctx: TemplateContext, bodyHtml: string): string {
         </td></tr>
         <tr><td style="padding:20px 8px 0;font-size:12px;line-height:1.6;color:#94a3b8">
           <p style="margin:0">This message was sent automatically by Campus Resolve for ${escapeHtml(ctx.institutionName)}.</p>
-          <p style="margin:6px 0 0">Please do not reply to this email.</p>
+          <p style="margin:6px 0 0">${ctx.supportEmail ? `Need help? Contact ${escapeHtml(ctx.supportEmail)}.` : "Please do not reply to this email."}</p>
         </td></tr>
       </table>
     </td></tr>

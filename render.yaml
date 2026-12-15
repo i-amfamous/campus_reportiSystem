@@ -79,9 +79,9 @@ services:
       - key: INSTITUTION_NAME
         value: Ghana Communication Technology University
       - key: INSTITUTION_EMAIL_DOMAINS
-        value: live.gctu.edu.gh
+        value: ''
       - key: SUPPORT_EMAIL
-        value: support@campusresolve.edu.gh
+        value: nganbewuborijaamos@gmail.com
       - key: EMAIL_PROVIDER
         value: brevo
       - key: BREVO_API_KEY
@@ -89,7 +89,7 @@ services:
       - key: EMAIL_FROM_NAME
         value: Campus Resolve
       - key: EMAIL_FROM_ADDRESS
-        value: no-reply@campusresolve.edu.gh
+        value: nganbewuborijaamos@gmail.com
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: BOOTSTRAP_ADMIN_EMAIL

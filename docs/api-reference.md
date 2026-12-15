@@ -92,7 +92,7 @@ Both live outside the `/api/v1` prefix.
 
 ### 3.1 `POST /auth/register`
 
-Creates a student account. Requires an institutional email address. The
+Creates a student account. Any valid email address is accepted. The
 response never contains a privileged role — a registration can only ever
 create a student.
 
