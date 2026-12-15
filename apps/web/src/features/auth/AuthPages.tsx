@@ -27,7 +27,7 @@ import {
 } from "@campus-resolve/shared";
 import { api, ApiError } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { ThemeToggle, useTheme } from "../../lib/theme";
+import { ThemeToggle } from "../../lib/theme";
 import {
   Button,
   Card,
@@ -48,6 +48,7 @@ interface GoogleIdentityApi {
     client_id: string;
     callback: (response: GoogleCredentialResponse) => void;
   }) => void;
+  prompt: () => void;
   renderButton: (
     element: HTMLElement,
     options: {
@@ -102,31 +103,17 @@ function GoogleSignInButton({
   onCredential: (credential: string) => void;
   onSetupMissing: () => void;
 }) {
-  const buttonRef = useRef<HTMLDivElement>(null);
-  const { theme } = useTheme();
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
   useEffect(() => {
-    if (!clientId || !buttonRef.current) return;
+    if (!clientId) return;
     let active = true;
     loadGoogleIdentityScript()
       .then(() => {
-        if (!active || !buttonRef.current || !window.google) return;
-        const width = Math.max(
-          200,
-          Math.min(buttonRef.current.clientWidth, 400),
-        );
+        if (!active || !window.google) return;
         window.google.accounts.id.initialize({
           client_id: clientId,
           callback: ({ credential }) => onCredential(credential),
-        });
-        buttonRef.current.replaceChildren();
-        window.google.accounts.id.renderButton(buttonRef.current, {
-          theme: theme === "dark" ? "filled_black" : "outline",
-          size: "large",
-          text: "continue_with",
-          shape: "rectangular",
-          width,
         });
       })
       .catch(() => {
@@ -135,21 +122,24 @@ function GoogleSignInButton({
     return () => {
       active = false;
     };
-  }, [clientId, onCredential, onSetupMissing, theme]);
+  }, [clientId, onCredential, onSetupMissing]);
 
-  if (!clientId) {
-    return (
-      <button
-        type="button"
-        onClick={onSetupMissing}
-        className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
-      >
-        <GoogleMark /> Continue with Google
-      </button>
-    );
-  }
+  const handleClick = () => {
+    if (clientId && window.google?.accounts?.id) {
+      void window.google.accounts.id.prompt();
+    } else {
+      onSetupMissing();
+    }
+  };
+
   return (
-    <div ref={buttonRef} className="flex min-h-11 w-full justify-center" />
+    <button
+      type="button"
+      onClick={handleClick}
+      className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+    >
+      <GoogleMark /> Continue with Google
+    </button>
   );
 }
 
