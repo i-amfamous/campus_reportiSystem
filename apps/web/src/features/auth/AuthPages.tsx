@@ -94,7 +94,7 @@ function loadGoogleIdentityScript(): Promise<void> {
   }
   return googleIdentityScript ?? Promise.resolve();
 }
-
+// MGOOGLE AUTH SYSTEM THAT AUTHENTICTACTES THE USER LOGINS USING GOOGLE METHOD
 function GoogleSignInButton({
   onCredential,
   onSetupMissing,
