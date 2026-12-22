@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -6,13 +6,18 @@ import {
   ArrowRight,
   ArrowUpRight,
   Building2,
+  BellRing,
   CalendarRange,
+  CheckCircle2,
   ClipboardList,
   Clock3,
   Eye,
   FileDown,
+  GraduationCap,
+  Mail,
   RefreshCw,
   RotateCcw,
+  Save,
   ScrollText,
   Settings,
   ShieldAlert,
@@ -2578,21 +2583,83 @@ function downloadCsv(csv: string, filename: string): void {
 }
 
 export function AdminSettingsPage() {
-  const toast = useToast();
   const settings = useSettings();
-  const [institutionName, setInstitutionName] = useState("");
-  const [supportEmail, setSupportEmail] = useState("");
-  const [remindersPaused, setRemindersPaused] = useState(false);
-  const [allowOfficerSelection, setAllowOfficerSelection] = useState(true);
 
-  const current = settings.data?.settings;
+  if (settings.isLoading) return <LoadingState label="Loading settings…" />;
+  if (settings.isError)
+    return <ErrorState description={errorMessage(settings.error)} />;
+
+  return (
+    <SettingsWorkspace
+      current={settings.data?.settings ?? {}}
+      onSaved={() => void settings.refetch()}
+    />
+  );
+}
+
+type SettingsSnapshot = Record<string, unknown> & {
+  institutionName?: string;
+  supportEmail?: string;
+  remindersPaused?: boolean;
+  allowStudentOfficerSelection?: boolean;
+};
+
+/**
+ * The settings form. Values are edited locally and only leave the browser
+ * when the administrator saves them, so a half-finished change is never
+ * applied to the platform by accident.
+ */
+function SettingsWorkspace({
+  current,
+  onSaved,
+}: {
+  current: SettingsSnapshot;
+  onSaved: () => void;
+}) {
+  const toast = useToast();
+  const initial = useMemo(
+    () => ({
+      institutionName: String(current.institutionName ?? ""),
+      supportEmail: String(current.supportEmail ?? ""),
+      remindersPaused: Boolean(current.remindersPaused),
+      allowOfficerSelection: current.allowStudentOfficerSelection !== false,
+    }),
+    [current],
+  );
+  const [institutionName, setInstitutionName] = useState(
+    initial.institutionName,
+  );
+  const [supportEmail, setSupportEmail] = useState(initial.supportEmail);
+  const [remindersPaused, setRemindersPaused] = useState(
+    initial.remindersPaused,
+  );
+  const [allowOfficerSelection, setAllowOfficerSelection] = useState(
+    initial.allowOfficerSelection,
+  );
+
+  const nameValid = institutionName.trim().length >= 2;
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail.trim());
+  const dirty =
+    institutionName !== initial.institutionName ||
+    supportEmail !== initial.supportEmail ||
+    remindersPaused !== initial.remindersPaused ||
+    allowOfficerSelection !== initial.allowOfficerSelection;
 
   const save = useMutation({
-    mutationFn: (body: Record<string, unknown>) =>
-      api.patch("/api/v1/admin/settings", body),
+    mutationFn: () =>
+      api.patch("/api/v1/admin/settings", {
+        institutionName: institutionName.trim(),
+        supportEmail: supportEmail.trim(),
+        remindersPaused,
+        allowStudentOfficerSelection: allowOfficerSelection,
+      }),
     onSuccess: () => {
-      toast.push({ tone: "success", title: "Settings saved" });
-      void settings.refetch();
+      toast.push({
+        tone: "success",
+        title: "Settings saved",
+        description: "The changes apply immediately across the platform.",
+      });
+      onSaved();
     },
     onError: (error) => {
       toast.push({
@@ -2603,105 +2670,314 @@ export function AdminSettingsPage() {
     },
   });
 
-  if (settings.isLoading) return <LoadingState label="Loading settings…" />;
-  if (settings.isError)
-    return <ErrorState description={errorMessage(settings.error)} />;
+  const discard = () => {
+    setInstitutionName(initial.institutionName);
+    setSupportEmail(initial.supportEmail);
+    setRemindersPaused(initial.remindersPaused);
+    setAllowOfficerSelection(initial.allowOfficerSelection);
+  };
 
   return (
-    <div className="space-y-5">
-      <header>
-        <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-          System settings
-        </h1>
-        <p className="text-sm text-slate-500">
-          Institution-wide defaults for routing, reminders and retention.
-        </p>
+    <div className="space-y-6 pb-2">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <span className="rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 p-2.5 text-white shadow-lg shadow-indigo-500/25">
+            <Settings className="h-5 w-5" aria-hidden />
+          </span>
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white">
+              System settings
+            </h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Institution-wide defaults for identity, reminders and the student
+              experience.
+            </p>
+          </div>
+        </div>
+        <Badge tone={dirty ? "warning" : "success"}>
+          {dirty ? "Unsaved changes" : "Up to date"}
+        </Badge>
       </header>
 
-      <Card className="max-w-2xl">
-        <CardHeader title="General" />
-        <CardBody className="space-y-4">
-          <FormField label="Institution name" htmlFor="setting-name">
-            <Input
-              id="setting-name"
-              defaultValue={current?.institutionName ?? ""}
-              onChange={(event) => setInstitutionName(event.target.value)}
-            />
-          </FormField>
-          <FormField label="Support email" htmlFor="setting-support">
-            <Input
-              id="setting-support"
-              type="email"
-              defaultValue={current?.supportEmail ?? ""}
-              onChange={(event) => setSupportEmail(event.target.value)}
-            />
-          </FormField>
-          <label className="flex items-start gap-2 text-sm text-slate-700">
-            <input
-              type="checkbox"
-              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-600"
-              defaultChecked={current?.remindersPaused ?? false}
-              onChange={(event) => setRemindersPaused(event.target.checked)}
-            />
-            <span>
-              Pause all reminders and escalation emails. Reports keep their
-              state, but no reminder is sent until this is turned off.
-            </span>
-          </label>
-          <label className="flex items-start gap-2 text-sm text-slate-700">
-            <input
-              type="checkbox"
-              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-600"
-              defaultChecked={current?.allowStudentOfficerSelection ?? true}
-              onChange={(event) =>
-                setAllowOfficerSelection(event.target.checked)
-              }
-            />
-            <span>
-              Allow students to nominate a specific responsible officer.
-            </span>
-          </label>
-          <Button
-            loading={save.isPending}
-            onClick={() =>
-              save.mutate({
-                ...(institutionName ? { institutionName } : {}),
-                ...(supportEmail ? { supportEmail } : {}),
-                remindersPaused,
-                allowStudentOfficerSelection: allowOfficerSelection,
-              })
-            }
+      <div className="grid gap-6 xl:grid-cols-3">
+        <div className="space-y-6 xl:col-span-2">
+          <SettingsSection
+            icon={Building2}
+            title="Institution identity"
+            description="Shown in emails, the sign-in pages and the page footer."
           >
-            Save settings
-          </Button>
-        </CardBody>
-      </Card>
-
-      <Card className="max-w-2xl">
-        <CardHeader
-          title="Current configuration"
-          description="Read-only view of the stored values."
-        />
-        <CardBody>
-          <dl className="grid gap-2 text-sm sm:grid-cols-2">
-            {Object.entries(current ?? {}).map(([key, value]) => (
-              <div
-                key={key}
-                className="flex justify-between border-b border-slate-100 pb-1"
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField
+                label="Institution name"
+                htmlFor="setting-name"
+                required
+                error={
+                  institutionName.length > 0 && !nameValid
+                    ? "Use at least 2 characters."
+                    : undefined
+                }
               >
-                <dt className="text-slate-500">{key}</dt>
-                <dd className="max-w-[60%] truncate text-right text-slate-800">
-                  {typeof value === "object"
-                    ? JSON.stringify(value)
-                    : String(value)}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </CardBody>
-      </Card>
+                <Input
+                  id="setting-name"
+                  value={institutionName}
+                  onChange={(event) => setInstitutionName(event.target.value)}
+                  placeholder="Ghana Communication Technology University"
+                />
+              </FormField>
+              <FormField
+                label="Support email"
+                htmlFor="setting-support"
+                required
+                error={
+                  supportEmail.length > 0 && !emailValid
+                    ? "Enter a valid email address."
+                    : undefined
+                }
+                hint="Students are told to write here when they need help."
+              >
+                <Input
+                  id="setting-support"
+                  type="email"
+                  value={supportEmail}
+                  onChange={(event) => setSupportEmail(event.target.value)}
+                  placeholder="support@example.edu.gh"
+                />
+              </FormField>
+            </div>
+          </SettingsSection>
+
+          <SettingsSection
+            icon={BellRing}
+            title="Reminders & notifications"
+            description="Controls the automatic mail the system sends to staff."
+          >
+            <ToggleRow
+              id="setting-pause-reminders"
+              label="Pause reminders and escalation emails"
+              description="Reports keep their state, but no reminder is sent until this is turned off."
+              checked={remindersPaused}
+              onChange={setRemindersPaused}
+              activeTone="warning"
+            />
+          </SettingsSection>
+
+          <SettingsSection
+            icon={GraduationCap}
+            title="Student experience"
+            description="What students can do when they file a report."
+          >
+            <ToggleRow
+              id="setting-officer-selection"
+              label="Allow students to nominate a responsible officer"
+              description="The department still decides who handles the report, but the request is visible to them."
+              checked={allowOfficerSelection}
+              onChange={setAllowOfficerSelection}
+            />
+          </SettingsSection>
+        </div>
+
+        <aside className="space-y-6">
+          <Card>
+            <CardHeader
+              title="Good to know"
+              description="A few things these settings affect."
+            />
+            <CardBody className="space-y-3">
+              <SideNote icon={Mail}>
+                The support address is printed in every notification email.
+              </SideNote>
+              <SideNote icon={BellRing}>
+                Pausing reminders does not stop ticket updates or student
+                replies.
+              </SideNote>
+              <SideNote icon={CheckCircle2}>
+                Changes apply immediately, without a restart.
+              </SideNote>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader
+              title="Current configuration"
+              description="Read-only snapshot of the stored values."
+            />
+            <CardBody>
+              <dl className="space-y-2 text-sm">
+                {Object.entries(current)
+                  .filter(([, value]) => value !== undefined)
+                  .map(([key, value]) => (
+                    <div
+                      key={key}
+                      className="flex items-start justify-between gap-3 border-b border-slate-100 pb-2 last:border-0 dark:border-slate-800"
+                    >
+                      <dt className="text-slate-500 dark:text-slate-400">
+                        {humanizeSettingKey(key)}
+                      </dt>
+                      <dd className="max-w-[60%] break-words text-right font-medium text-slate-800 dark:text-slate-200">
+                        {typeof value === "boolean" ? (
+                          <Badge tone={value ? "success" : "default"}>
+                            {value ? "On" : "Off"}
+                          </Badge>
+                        ) : (
+                          formatSettingValue(value)
+                        )}
+                      </dd>
+                    </div>
+                  ))}
+              </dl>
+            </CardBody>
+          </Card>
+        </aside>
+      </div>
+
+      <div className="sticky bottom-4 z-10">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 shadow-lg shadow-slate-900/5 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            {dirty
+              ? "You have unsaved changes."
+              : "Everything is saved and in effect."}
+          </p>
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              disabled={!dirty || save.isPending}
+              onClick={discard}
+            >
+              Discard
+            </Button>
+            <Button
+              disabled={!dirty || !nameValid || !emailValid}
+              loading={save.isPending}
+              onClick={() => save.mutate()}
+              icon={<Save className="h-4 w-4" />}
+            >
+              Save changes
+            </Button>
+          </div>
+        </div>
+      </div>
     </div>
   );
+}
+
+function SettingsSection({
+  icon: Icon,
+  title,
+  description,
+  children,
+}: {
+  icon: typeof Settings;
+  title: string;
+  description: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <header className="flex items-start gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+        <span className="rounded-lg bg-indigo-50 p-2 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400">
+          <Icon className="h-4 w-4" aria-hidden />
+        </span>
+        <div>
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+            {title}
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            {description}
+          </p>
+        </div>
+      </header>
+      <div className="space-y-4 px-5 py-4">{children}</div>
+    </section>
+  );
+}
+
+function ToggleRow({
+  id,
+  label,
+  description,
+  checked,
+  onChange,
+  activeTone = "primary",
+}: {
+  id: string;
+  label: string;
+  description: string;
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  activeTone?: "primary" | "warning";
+}) {
+  return (
+    <div className="flex items-start justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3.5 transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950/40 dark:hover:border-slate-700">
+      <div className="min-w-0">
+        <p
+          id={`${id}-label`}
+          className="text-sm font-medium text-slate-800 dark:text-slate-100"
+        >
+          {label}
+        </p>
+        <p className="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+          {description}
+        </p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        id={id}
+        aria-checked={checked}
+        aria-labelledby={`${id}-label`}
+        onClick={() => onChange(!checked)}
+        className={cn(
+          "relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500",
+          checked
+            ? activeTone === "warning"
+              ? "bg-amber-500"
+              : "bg-indigo-600"
+            : "bg-slate-300 dark:bg-slate-700",
+        )}
+      >
+        <span
+          className={cn(
+            "inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform duration-200",
+            checked ? "translate-x-[22px]" : "translate-x-0.5",
+          )}
+        />
+      </button>
+    </div>
+  );
+}
+
+function SideNote({
+  icon: Icon,
+  children,
+}: {
+  icon: typeof Settings;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex items-start gap-2.5 text-sm text-slate-600 dark:text-slate-300">
+      <Icon
+        className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500 dark:text-indigo-400"
+        aria-hidden
+      />
+      <span>{children}</span>
+    </div>
+  );
+}
+
+function humanizeSettingKey(key: string): string {
+  const spaced = key
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .trim();
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+function formatSettingValue(value: unknown): string {
+  if (value === null || value === undefined) return "Not set";
+  if (Array.isArray(value))
+    return value.length === 0 ? "None" : value.join(", ");
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
 }
 
 export function AdminHomeRedirect() {
