@@ -36,6 +36,17 @@ export interface TemplateContext {
   accountPassword?: string | undefined;
   roleLabel?: string | undefined;
   passwordReset?: boolean | undefined;
+  /** Visitor alert and monthly recap fields. */
+  visitorIp?: string | undefined;
+  visitorCountry?: string | undefined;
+  visitorPath?: string | undefined;
+  visitorReferrer?: string | undefined;
+  visitorUserAgent?: string | undefined;
+  occurredAt?: Date | undefined;
+  periodLabel?: string | undefined;
+  visitsCount?: number | undefined;
+  uniqueVisitors?: number | undefined;
+  summaryLines?: string[] | undefined;
 }
 
 export interface RenderedEmail {
@@ -137,6 +148,10 @@ const SUBJECTS: Record<NotificationType, (ctx: TemplateContext) => string> = {
   ROLE_CHANGED: () => "Your Campus Resolve access was updated",
   FEEDBACK_RECEIVED: (ctx) =>
     `New feedback on ${ctx.ticket?.referenceNumber ?? "a resolved ticket"}`,
+  VISITOR_NEW: (ctx) =>
+    `New visitor on Campus Resolve: ${ctx.visitorPath ?? "website"}`,
+  VISITOR_MONTHLY_SUMMARY: (ctx) =>
+    `Campus Resolve visitors for ${ctx.periodLabel ?? "last month"}`,
 };
 
 function layout(ctx: TemplateContext, bodyHtml: string): string {
@@ -226,6 +241,21 @@ function buttonHtml(ctx: TemplateContext): string {
 function buttonText(ctx: TemplateContext): string {
   if (!ctx.actionUrl) return "";
   return `\n${ctx.actionLabel ?? "Open Campus Resolve"}: ${ctx.actionUrl}\n`;
+}
+
+/** Small label/value table used by the visitor alert and recap emails. */
+function detailTableHtml(rows: Array<[string, string]>): string {
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0;border:1px solid #e2e8f0;border-radius:12px;border-collapse:separate;overflow:hidden;font-size:14px">
+    ${rows
+      .map(
+        ([label, value], index) =>
+          `<tr style="background:${index % 2 === 0 ? "#f8fafc" : "#ffffff"}">
+            <td style="padding:10px 14px;color:#64748b;white-space:nowrap;vertical-align:top;width:34%">${escapeHtml(label)}</td>
+            <td style="padding:10px 14px;color:#0f172a;font-weight:600;word-break:break-word">${escapeHtml(value)}</td>
+          </tr>`,
+      )
+      .join("")}
+  </table>`;
 }
 
 /**
@@ -627,6 +657,65 @@ export function renderEmail(
          ${ctx.detail ? `<p>Feedback: ${escapeHtml(ctx.detail)}</p>` : ""}`,
       );
       break;
+
+    case "VISITOR_NEW": {
+      const rows: Array<[string, string]> = [
+        ["IP address", ctx.visitorIp ?? "Unknown"],
+        ["Country", ctx.visitorCountry ?? "Unknown"],
+        ["Page", ctx.visitorPath ?? "/"],
+        ["Referrer", ctx.visitorReferrer || "Direct"],
+        ["Browser", ctx.visitorUserAgent ?? "Unknown"],
+        ["Time", formatDate(ctx.occurredAt)],
+      ];
+      textParts.push(
+        `Hello ${ctx.recipientName},`,
+        "",
+        "A new visitor opened Campus Resolve.",
+        "",
+        ...rows.map(([label, value]) => `- ${label}: ${value}`),
+        "",
+        "You receive this alert because you are the platform owner. Monthly recaps are sent separately.",
+      );
+      htmlParts.push(
+        `<p>Hello ${escapeHtml(ctx.recipientName)},</p>
+         <p>A new visitor opened Campus Resolve.</p>
+         ${detailTableHtml(rows)}
+         <p style="font-size:12px;color:#64748b">You receive this alert because you are the platform owner. Monthly recaps are sent separately.</p>`,
+      );
+      break;
+    }
+
+    case "VISITOR_MONTHLY_SUMMARY": {
+      const rows: Array<[string, string]> = [
+        ["Period", ctx.periodLabel ?? "Last month"],
+        ["Total visits", String(ctx.visitsCount ?? 0)],
+        ["Unique visitors", String(ctx.uniqueVisitors ?? 0)],
+      ];
+      const pages = ctx.summaryLines ?? [];
+      textParts.push(
+        `Hello ${ctx.recipientName},`,
+        "",
+        `Here is the visitor recap for ${ctx.periodLabel ?? "last month"}.`,
+        "",
+        ...rows.map(([label, value]) => `- ${label}: ${value}`),
+        ...(pages.length > 0 ? ["", "Most visited pages:", ...pages.map((line) => `- ${line}`)] : []),
+        "",
+        "The full breakdown is on the admin visitors page.",
+      );
+      htmlParts.push(
+        `<p>Hello ${escapeHtml(ctx.recipientName)},</p>
+         <p>Here is the visitor recap for <strong>${escapeHtml(ctx.periodLabel ?? "last month")}</strong>.</p>
+         ${detailTableHtml(rows)}
+         ${
+           pages.length > 0
+             ? `<p style="margin:16px 0 6px;font-weight:600">Most visited pages</p>
+                <ul style="margin:0;padding-left:18px;font-size:14px">${pages.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>`
+             : ""
+         }
+         <p style="font-size:12px;color:#64748b">The full breakdown is on the admin visitors page.</p>`,
+      );
+      break;
+    }
 
     default: {
       const greeting = `Hello ${ctx.recipientName},`;

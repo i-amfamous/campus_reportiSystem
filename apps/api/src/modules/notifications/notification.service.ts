@@ -38,6 +38,17 @@ export interface NotificationPayload {
   password?: string;
   roleLabel?: string;
   passwordReset?: boolean;
+  /** Visitor alert and monthly recap fields. */
+  visitorIp?: string;
+  visitorCountry?: string;
+  visitorPath?: string;
+  visitorReferrer?: string;
+  visitorUserAgent?: string;
+  occurredAt?: string;
+  periodLabel?: string;
+  visitsCount?: number;
+  uniqueVisitors?: number;
+  summaryLines?: string[];
   [key: string]: unknown;
 }
 
@@ -201,6 +212,18 @@ function buildTemplateContext(
     accountPassword: payload.password,
     roleLabel: payload.roleLabel,
     passwordReset: payload.passwordReset,
+    visitorIp: payload.visitorIp,
+    visitorCountry: payload.visitorCountry,
+    visitorPath: payload.visitorPath,
+    visitorReferrer: payload.visitorReferrer,
+    visitorUserAgent: payload.visitorUserAgent,
+    occurredAt: payload.occurredAt ? new Date(payload.occurredAt) : undefined,
+    periodLabel: payload.periodLabel,
+    visitsCount: payload.visitsCount,
+    uniqueVisitors: payload.uniqueVisitors,
+    summaryLines: Array.isArray(payload.summaryLines)
+      ? payload.summaryLines.filter((line): line is string => typeof line === 'string')
+      : undefined,
   };
 }
 

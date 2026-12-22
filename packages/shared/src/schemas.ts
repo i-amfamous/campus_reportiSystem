@@ -447,6 +447,23 @@ export const reportTrendQuerySchema = z
   });
 export type ReportTrendQuery = z.infer<typeof reportTrendQuerySchema>;
 
+/** Anonymous page-view beacon sent by the web client. */
+export const visitTrackSchema = z.object({
+  /** Anonymous browser id kept in localStorage; never a person's identity. */
+  visitorId: z.string().uuid().optional(),
+  path: z.string().trim().min(1).max(255),
+  referrer: z.string().trim().max(255).optional(),
+});
+export type VisitTrackInput = z.infer<typeof visitTrackSchema>;
+
+export const VISITOR_GRANULARITIES = ['day', 'week', 'month', 'year'] as const;
+export type VisitorGranularity = (typeof VISITOR_GRANULARITIES)[number];
+
+export const visitorAnalyticsQuerySchema = z.object({
+  granularity: z.enum(VISITOR_GRANULARITIES).optional(),
+});
+export type VisitorAnalyticsQuery = z.infer<typeof visitorAnalyticsQuerySchema>;
+
 export const uuidSchema = z.string().uuid();
 
 /** Route parameter guards: a non-UUID id is a client error, never a 500. */

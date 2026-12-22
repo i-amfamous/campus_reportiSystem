@@ -18,6 +18,7 @@ import {
   ClipboardList,
   DatabaseBackup,
   CalendarRange,
+  Eye,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { ThemeToggle } from '../lib/theme';
@@ -48,6 +49,12 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Operations',
     icon: ShieldCheck,
     visible: (auth) => auth.isAdmin,
+  },
+  {
+    to: '/admin/visitors',
+    label: 'Visitors',
+    icon: Eye,
+    visible: (auth) => auth.hasPermission('analytics:global'),
   },
   {
     to: '/admin/departments',

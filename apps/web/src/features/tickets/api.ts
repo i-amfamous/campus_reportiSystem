@@ -13,6 +13,8 @@ import type {
   SystemDashboard,
   TicketDetail,
   TicketSummary,
+  VisitorAnalytics,
+  VisitorGranularity,
 } from '../../types';
 
 export interface TicketFilters {
@@ -365,6 +367,18 @@ export function useSystemHealth() {
         notifications: { failed: number; sent: number };
         emailProvider: string;
       }>('/api/v1/admin/system/health'),
+  });
+}
+
+/** Visitor traffic for the admin page, bucketed by day/week/month/year. */
+export function useVisitorAnalytics(granularity: VisitorGranularity) {
+  return useQuery({
+    queryKey: ['admin', 'visitors', granularity],
+    queryFn: () =>
+      api.get<{ analytics: VisitorAnalytics }>(
+        `/api/v1/admin/visitors?granularity=${granularity}`,
+      ),
+    placeholderData: (previous) => previous,
   });
 }
 

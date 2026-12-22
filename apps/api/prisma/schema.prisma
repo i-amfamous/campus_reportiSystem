@@ -110,6 +110,8 @@ enum NotificationType {
   ACCOUNT_DEACTIVATED
   ROLE_CHANGED
   FEEDBACK_RECEIVED
+  VISITOR_NEW
+  VISITOR_MONTHLY_SUMMARY
 }
 
 enum JobStatus {
@@ -126,6 +128,7 @@ enum JobType {
   SLA_RESOLUTION
   ESCALATION
   NOTIFICATION_DELIVERY
+  VISITOR_MONTHLY_SUMMARY
 }
 
 enum ReminderKind {
@@ -673,6 +676,54 @@ model ReminderOccurrence {
   @@index([ticketId, kind])
   @@index([status, dueAt])
   @@map("reminder_occurrences")
+}
+
+// ---------------------------------------------------------------------------
+// Visitor analytics
+// ---------------------------------------------------------------------------
+
+/**
+ * One row per distinct browser/device. `visitorKey` is a one-way hash of the
+ * client's anonymous visitor id (or of the address and user agent when the
+ * client has none), so a person behind a shared campus NAT is still counted
+ * separately, and the raw identifier is never stored.
+ */
+model Visitor {
+  id          String   @id @default(uuid()) @db.Uuid
+  visitorKey  String   @unique @db.VarChar(64)
+  ipAddress   String   @db.VarChar(64)
+  userAgent   String?  @db.VarChar(512)
+  country     String?  @db.VarChar(80)
+  firstPath   String?  @db.VarChar(255)
+  referrer    String?  @db.VarChar(255)
+  visitCount  Int      @default(0)
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  visits Visit[]
+
+  @@index([firstSeenAt])
+  @@index([lastSeenAt])
+  @@map("visitors")
+}
+
+/** A single page view. Used for the per-day/week/month/year analytics. */
+model Visit {
+  id        String   @id @default(uuid()) @db.Uuid
+  visitorId String   @db.Uuid
+  path      String   @db.VarChar(255)
+  referrer  String?  @db.VarChar(255)
+  ipAddress String   @db.VarChar(64)
+  userAgent String?  @db.VarChar(512)
+  country   String?  @db.VarChar(80)
+  createdAt DateTime @default(now())
+
+  visitor Visitor @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([visitorId, createdAt])
+  @@index([path])
+  @@map("visits")
 }
 
 // ---------------------------------------------------------------------------

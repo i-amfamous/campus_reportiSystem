@@ -16,6 +16,7 @@ import {
   systemDashboardQuerySchema,
   updateUserRoleSchema,
   updateUserStatusSchema,
+  visitorAnalyticsQuerySchema,
 } from '@campus-resolve/shared';
 import { validate } from '../middleware/validate';
 import { requireAuth, requirePermission } from '../middleware/auth';
@@ -24,6 +25,7 @@ import * as adminService from '../modules/admin/admin.service';
 import * as accountService from '../modules/auth/account.service';
 import * as backupService from '../modules/backup/backup.service';
 import * as departmentService from '../modules/departments/department.service';
+import * as visitorService from '../modules/visitors/visitor.service';
 import { prisma } from '../lib/prisma';
 import { getConfig } from '../config/env';
 import { badRequest } from '../lib/errors';
@@ -57,6 +59,21 @@ adminRouter.get(
   async (req, res) => {
     const result = await departmentService.getReportTrend(req.auth!, req.query as never);
     res.json(result);
+  },
+);
+
+/** Visitor traffic: totals, a bucketed series and the latest page views. */
+adminRouter.get(
+  '/visitors',
+  requirePermission('analytics:global'),
+  validate(visitorAnalyticsQuerySchema, 'query'),
+  async (req, res) => {
+    const analytics = await visitorService.getVisitorAnalytics(req.auth!, {
+      granularity: (
+        req.query as { granularity?: 'day' | 'week' | 'month' | 'year' }
+      ).granularity,
+    });
+    res.json({ analytics });
   },
 );
 

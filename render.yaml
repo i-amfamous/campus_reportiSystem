@@ -82,6 +82,10 @@ services:
         value: ''
       - key: SUPPORT_EMAIL
         value: nganbewuborijaamos@gmail.com
+      - key: VISITOR_NOTIFY_EMAIL
+        value: nganbewuborijaamos@gmail.com
+      - key: VISITOR_TRACKING_ENABLED
+        value: 'true'
       - key: EMAIL_PROVIDER
         value: brevo
       - key: BREVO_API_KEY

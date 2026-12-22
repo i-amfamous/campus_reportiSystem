@@ -302,3 +302,38 @@ export interface AuditEntry {
   createdAt: string;
   actor: { id: string; fullName: string; email: string } | null;
 }
+
+export type VisitorGranularity = 'day' | 'week' | 'month' | 'year';
+
+export interface VisitorSeriesPoint {
+  bucket: string;
+  label: string;
+  visits: number;
+  uniqueVisitors: number;
+}
+
+export interface VisitorAnalytics {
+  granularity: VisitorGranularity;
+  summary: {
+    totalVisits: number;
+    uniqueVisitors: number;
+    today: number;
+    thisWeek: number;
+    thisMonth: number;
+    thisYear: number;
+    uniqueThisMonth: number;
+  };
+  series: VisitorSeriesPoint[];
+  topPages: Array<{ path: string; visits: number }>;
+  topCountries: Array<{ country: string; visits: number }>;
+  topReferrers: Array<{ referrer: string; visits: number }>;
+  recent: Array<{
+    id: string;
+    path: string;
+    ipAddress: string;
+    country: string | null;
+    userAgent: string | null;
+    createdAt: string;
+    visitor: { id: string; visitCount: number; firstSeenAt: string };
+  }>;
+}

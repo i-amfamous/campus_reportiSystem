@@ -7,6 +7,10 @@ import {
   handleResolutionJob,
   type EscalationJobPayload,
 } from './escalation.handler';
+import {
+  handleVisitorSummaryJob,
+  type VisitorSummaryJobPayload,
+} from './visitor.handler';
 
 export interface JobResult {
   [key: string]: unknown;
@@ -41,6 +45,11 @@ export async function runJob(job: Job): Promise<JobResult> {
       }
       return result as JobResult;
     }
+
+    case 'VISITOR_MONTHLY_SUMMARY':
+      return (await handleVisitorSummaryJob(
+        payload as unknown as VisitorSummaryJobPayload,
+      )) as JobResult;
 
     default:
       throw new Error(`Unknown job type: ${job.type}`);

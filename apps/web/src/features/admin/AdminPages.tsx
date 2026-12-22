@@ -9,6 +9,7 @@ import {
   CalendarRange,
   ClipboardList,
   Clock3,
+  Eye,
   FileDown,
   RefreshCw,
   RotateCcw,
@@ -186,6 +187,12 @@ export function AdminDashboardPage() {
       to: "/admin/academic",
       icon: CalendarRange,
       visible: auth.hasPermission("settings:institution"),
+    },
+    {
+      label: "Visitors",
+      to: "/admin/visitors",
+      icon: Eye,
+      visible: auth.hasPermission("analytics:global"),
     },
     {
       label: "Audit trail",

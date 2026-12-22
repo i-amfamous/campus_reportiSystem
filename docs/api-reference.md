@@ -340,13 +340,37 @@ Notification types cover the student lifecycle (`TICKET_SUBMITTED`,
 (`STAFF_TICKET_ASSIGNED`, `STAFF_TICKET_REASSIGNED`, `STAFF_TICKET_QUEUED`,
 `STAFF_TICKET_REPLIED`, `STAFF_TICKET_ESCALATED`, `STAFF_REMINDER_DUE`,
 `STAFF_SLA_WARNING`, `STAFF_SLA_BREACHED`, `ROLE_CHANGED`,
-`FEEDBACK_RECEIVED`, `SYSTEM_ADMIN_ALERT`) and the account lifecycle
+`FEEDBACK_RECEIVED`, `SYSTEM_ADMIN_ALERT`, `VISITOR_NEW`,
+`VISITOR_MONTHLY_SUMMARY`) and the account lifecycle
 (`EMAIL_VERIFICATION`, `REGISTRATION_CONFIRMED`, `PASSWORD_RESET`,
 `STAFF_INVITATION`, `ACCOUNT_SUSPENDED`, `ACCOUNT_DEACTIVATED`).
 
 A notification is only marked `SENT` when the provider confirmed delivery. If
 the provider fails, the notification becomes `FAILED`, the attempt is logged,
 and the report itself is unaffected.
+
+---
+
+## 7.1 Visitor tracking — `/api/v1/visits`
+
+`POST /visits` is the public page-view beacon used by the web client on every
+navigation. It requires no session and accepts:
+
+```json
+{
+  "visitorId": "b0f0f0f0-0000-4000-8000-000000000000",
+  "path": "/tickets/new",
+  "referrer": "https://example.org/search"
+}
+```
+
+`visitorId` is a random browser id kept in `localStorage`; the API stores only a
+one-way hash of it, together with the request address and user agent (which are
+taken from the request, never from the body). The response is
+`202 { "recorded": true }`. Crawlers are ignored, and when a visitor is seen
+for the first time an email alert (`VISITOR_NEW`) is queued to
+`VISITOR_NOTIFY_EMAIL` (falling back to `SUPPORT_EMAIL`). A recap of the month
+(`VISITOR_MONTHLY_SUMMARY`) is emailed on the first of the following month.
 
 ---
 
@@ -357,6 +381,8 @@ Every endpoint requires a session and a specific permission.
 | Method  | Path                                       | Permission               | Description                                                                                                                               |
 | ------- | ------------------------------------------ | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET`   | `/admin/dashboard`                         | `analytics:global`       | Institution-wide totals, timings and per-department performance.                                                                          |
+| `GET`   | `/admin/dashboard/trend`                   | `analytics:global`       | Created/resolved counts for a range, bucketed by hour or day.                                                                             |
+| `GET`   | `/admin/visitors`                          | `analytics:global`       | Visitor totals, a series bucketed by `granularity` (`day`, `week`, `month`, `year`), top pages/countries/referrers and the latest visits. |
 | `GET`   | `/admin/users`                             | `user:manage`            | Paginated user list. Filters: `search`, `role`, `accountStatus`, `departmentId`.                                                          |
 | `POST`  | `/admin/users/invite`                      | `user:role:assign`       | Body `{ email, fullName, role, departmentId?, departmentRole? }`. Emails an invitation that the invitee completes at `/staff-invitation`. |
 | `PATCH` | `/admin/users/:id/role`                    | `user:manage:department` | Body `{ role, departmentId?, departmentRole? }`. Granting a staff role replaces the student role.                                         |
@@ -404,6 +430,7 @@ claimed with `FOR UPDATE SKIP LOCKED`.
 | `SLA_FIRST_RESPONSE`    | The first-response target is reached              | Flags the ticket as overdue and escalates.                     |
 | `SLA_RESOLUTION`        | The resolution target is reached                  | Flags the ticket as overdue and escalates.                     |
 | `ESCALATION`            | A ticket is escalated                             | Notifies the department head and records the escalation event. |
+| `VISITOR_MONTHLY_SUMMARY` | The first of the month arrives (queued by the first visit of a month) | Emails the previous month's visitor recap and queues the next one. |
 | `TICKET_AUTO_CLOSE`     | A resolved ticket ages past the auto-close window | Closes the ticket.                                             |
 
 Each job has a `dedupeKey`, so the same logical job is never enqueued twice.

@@ -18,6 +18,7 @@ const privacySections: LegalSection[] = [
     bullets: [
       'Account details such as your name, institutional email address, optional student ID, phone number and contact preference.',
       'Sign-in and security records, including verification and password-reset activity, last sign-in time and audit events. Security logs may include your IP address and browser details.',
+      'Anonymous visitor analytics: page views are recorded with the page address, your IP address, browser details and a one-way hash of a random browser identifier. The identifier is not linked to your account and is used only to count visits and understand which pages are used.',
       'Reports and follow-up messages, which may include a subject, description, course or assessment references, contact details, attachments, status changes and feedback.',
     ],
   },

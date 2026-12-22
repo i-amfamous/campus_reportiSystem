@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout, PublicLayout } from './layouts/AppLayout';
 import { MarketingLayout } from './layouts/MarketingLayout';
@@ -45,8 +46,19 @@ import { HelpPage, HomePage } from './pages/PublicPages';
 import { PrivacyNoticePage, UsageTermsPage } from './pages/LegalPages';
 import { ErrorPage } from './pages/ErrorPage';
 import { LoadingState } from './components/ui';
+import { useVisitTracking } from './lib/visits';
+
+// The visitors dashboard pulls in the charting library; load it on demand.
+const AdminVisitorsPage = lazy(() =>
+  import('./features/admin/AdminVisitorsPage').then((module) => ({
+    default: module.AdminVisitorsPage,
+  })),
+);
 
 export default function App() {
+  // One anonymous page view per navigation, for the admin visitor analytics.
+  useVisitTracking();
+
   return (
     <Routes>
       {/* Marketing homepage */}
@@ -107,6 +119,14 @@ export default function App() {
             <Route path="/admin/audit" element={<AdminAuditPage />} />
             <Route path="/admin/reports" element={<AdminReportsPage />} />
             <Route path="/admin/settings" element={<AdminSettingsPage />} />
+            <Route
+              path="/admin/visitors"
+              element={
+                <Suspense fallback={<LoadingState label="Loading visitors…" />}>
+                  <AdminVisitorsPage />
+                </Suspense>
+              }
+            />
           </Route>
 
           <Route element={<PermissionRoute permission="settings:institution" />}>

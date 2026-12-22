@@ -19,6 +19,8 @@ const TABLES = [
   'ticket_attachments',
   'ticket_messages',
   'tickets',
+  'visits',
+  'visitors',
   'department_holidays',
   'department_business_hours',
   'department_service_targets',

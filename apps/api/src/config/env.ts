@@ -99,6 +99,13 @@ const envSchema = z.object({
   EMAIL_RETRY_MAX_ATTEMPTS: intish(5),
   EMAIL_RETRY_BASE_DELAY_MS: intish(60_000),
 
+  /**
+   * Visitor analytics. `VISITOR_NOTIFY_EMAIL` receives the new-visitor alerts
+   * and the monthly summary; it falls back to SUPPORT_EMAIL when unset.
+   */
+  VISITOR_TRACKING_ENABLED: booleanish.default(true),
+  VISITOR_NOTIFY_EMAIL: z.string().email().optional(),
+
   STORAGE_DIR: z.string().default("./storage/attachments"),
   STORAGE_MAX_FILE_SIZE_MB: intish(10),
 

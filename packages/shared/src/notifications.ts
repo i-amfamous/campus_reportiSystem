@@ -41,6 +41,8 @@ export const NOTIFICATION_TYPES = [
   "ACCOUNT_DEACTIVATED",
   "ROLE_CHANGED",
   "FEEDBACK_RECEIVED",
+  "VISITOR_NEW",
+  "VISITOR_MONTHLY_SUMMARY",
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -95,6 +97,8 @@ export const NOTIFICATION_AUDIENCE = {
   ACCOUNT_DEACTIVATED: "student",
   ROLE_CHANGED: "staff",
   FEEDBACK_RECEIVED: "staff",
+  VISITOR_NEW: "staff",
+  VISITOR_MONTHLY_SUMMARY: "staff",
 } as const satisfies Record<NotificationType, "student" | "staff">;
 
 /**
@@ -115,6 +119,8 @@ export const STAFF_ONLY_NOTIFICATION_TYPES: readonly NotificationType[] = [
   "SYSTEM_ADMIN_ALERT",
   "ROLE_CHANGED",
   "FEEDBACK_RECEIVED",
+  "VISITOR_NEW",
+  "VISITOR_MONTHLY_SUMMARY",
 ];
 
 /** Background job types handled by the worker (PRD §9.3, §10). */
@@ -124,6 +130,7 @@ export const JOB_TYPES = [
   "SLA_RESOLUTION",
   "ESCALATION",
   "NOTIFICATION_DELIVERY",
+  "VISITOR_MONTHLY_SUMMARY",
 ] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 

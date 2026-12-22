@@ -16,6 +16,7 @@ import { staffRouter } from './routes/staff.routes';
 import { departmentRouter } from './routes/departments.routes';
 import { adminRouter } from './routes/admin.routes';
 import { academicRouter } from './routes/academic.routes';
+import { visitsRouter } from './routes/visits.routes';
 
 export function createApp(): Express {
   const config = getConfig();
@@ -81,6 +82,7 @@ export function createApp(): Express {
   api.use('/staff', staffRouter);
   api.use('/departments', departmentRouter);
   api.use('/academic-periods', academicRouter);
+  api.use('/visits', visitsRouter);
   api.use('/admin', adminRouter);
 
   app.use('/api/v1', api);
