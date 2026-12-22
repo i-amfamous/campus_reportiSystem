@@ -476,8 +476,8 @@ function RestoreDialog({
             className={cn(
               'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500',
               dragging
-                ? 'border-indigo-500 bg-indigo-50/70'
-                : 'border-slate-300 bg-slate-50/60 hover:border-indigo-400 hover:bg-indigo-50/40',
+                ? 'border-indigo-500 bg-indigo-50/70 dark:border-indigo-400 dark:bg-indigo-500/15'
+                : 'border-slate-300 bg-slate-50/60 hover:border-indigo-400 hover:bg-indigo-50/40 dark:border-slate-700 dark:bg-slate-800/60 dark:hover:border-indigo-500 dark:hover:bg-indigo-500/10',
             )}
           >
             <CloudUpload className="h-7 w-7 text-indigo-500" aria-hidden />
