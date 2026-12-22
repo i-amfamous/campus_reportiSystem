@@ -5,14 +5,19 @@ import {
   AlertTriangle,
   ArrowRight,
   ArrowUpRight,
-  Building2,
+  BarChart3,
+  Bell,
   BellRing,
+  Braces,
+  Building2,
   CalendarRange,
   CheckCircle2,
   ClipboardList,
   Clock3,
+  Download,
   Eye,
   FileDown,
+  FileText,
   GraduationCap,
   Mail,
   RefreshCw,
@@ -21,6 +26,8 @@ import {
   ScrollText,
   Settings,
   ShieldAlert,
+  ShieldCheck,
+  Table2,
   UserX,
   UsersRound,
 } from "lucide-react";
@@ -2437,18 +2444,65 @@ export function AdminAcademicPeriodsPage() {
   );
 }
 
+const EXPORT_DATASETS = [
+  {
+    value: "tickets",
+    label: "Tickets",
+    description: "Every report with its status, priority, department and dates.",
+    icon: ClipboardList,
+    accent: "from-indigo-500 to-blue-500",
+  },
+  {
+    value: "analytics",
+    label: "Analytics",
+    description: "Volume by department and status for the chosen range.",
+    icon: BarChart3,
+    accent: "from-emerald-500 to-teal-500",
+  },
+  {
+    value: "notifications",
+    label: "Notifications",
+    description: "What was emailed, to which address and whether it was delivered.",
+    icon: Bell,
+    accent: "from-amber-500 to-orange-500",
+  },
+  {
+    value: "audit",
+    label: "Audit trail",
+    description: "Every privileged action with its actor and target.",
+    icon: ScrollText,
+    accent: "from-violet-500 to-purple-500",
+  },
+] as const;
+
+type ExportType = (typeof EXPORT_DATASETS)[number]["value"];
+type ExportFormat = "csv" | "json";
+
+const EXPORT_FORMATS = [
+  { value: "csv", label: "CSV", hint: "Spreadsheets", icon: Table2 },
+  { value: "json", label: "JSON", hint: "Developers", icon: Braces },
+] as const;
+
 export function AdminReportsPage() {
   const toast = useToast();
   const departments = useDepartments();
   const periods = useAcademicPeriods();
-  const [type, setType] = useState<
-    "tickets" | "analytics" | "notifications" | "audit"
-  >("tickets");
-  const [format, setFormat] = useState<"csv" | "json">("csv");
+  const [type, setType] = useState<ExportType>("tickets");
+  const [format, setFormat] = useState<ExportFormat>("csv");
   const [departmentId, setDepartmentId] = useState("");
   const [periodId, setPeriodId] = useState("");
+  const [running, setRunning] = useState(false);
+
+  const dataset = EXPORT_DATASETS.find((entry) => entry.value === type)!;
+  const departmentLabel =
+    departments.data?.items.find((department) => department.id === departmentId)?.name ??
+    "All departments";
+  const periodLabel =
+    periods.data?.items.find((period) => period.id === periodId)?.label ?? "All periods";
 
   const runExport = async () => {
+    if (running) return;
+    setRunning(true);
     try {
       const params = new URLSearchParams({ type, format });
       if (departmentId) params.set("departmentId", departmentId);
@@ -2457,100 +2511,254 @@ export function AdminReportsPage() {
         csv?: string;
         rows?: Record<string, unknown>[];
       }>(`/api/v1/admin/reports?${params.toString()}`);
-      const csv = payload.csv ?? toCsv(payload.rows ?? []);
-      downloadCsv(
-        csv,
-        `campus-resolve-${type}-${new Date().toISOString().slice(0, 10)}.csv`,
+
+      const isJson = format === "json";
+      const rows = payload.rows ?? [];
+      const content = isJson ? JSON.stringify(rows, null, 2) : (payload.csv ?? toCsv(rows));
+      downloadFile(
+        content,
+        `campus-resolve-${type}-${new Date().toISOString().slice(0, 10)}.${format}`,
+        isJson ? "application/json" : "text/csv",
       );
-      toast.push({ tone: "success", title: "Export downloaded" });
+      toast.push({
+        tone: "success",
+        title: "Export downloaded",
+        description: isJson
+          ? `${rows.length} record(s) saved as JSON.`
+          : "Saved as a CSV file, ready for a spreadsheet.",
+      });
     } catch (error) {
       toast.push({
         tone: "error",
         title: "Export failed",
         description: errorMessage(error),
       });
+    } finally {
+      setRunning(false);
     }
   };
 
   return (
-    <div className="space-y-5">
-      <header>
-        <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-          Reports &amp; exports
-        </h1>
-        <p className="text-sm text-slate-500">
-          Exports contain ticket metadata only. Student contact details are
-          never included.
-        </p>
+    <div className="space-y-6">
+      <header className="relative overflow-hidden rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50 via-white to-violet-50 p-5 shadow-sm sm:p-6 dark:border-indigo-500/20 dark:from-indigo-500/10 dark:via-slate-900 dark:to-violet-500/10">
+        <div
+          className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-indigo-200/40 blur-3xl dark:bg-indigo-500/10"
+          aria-hidden
+        />
+        <div className="relative flex items-start gap-3">
+          <span className="rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 p-2.5 text-white shadow-lg shadow-indigo-500/25">
+            <FileDown className="h-5 w-5" aria-hidden />
+          </span>
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white">
+              Reports &amp; exports
+            </h1>
+            <p className="max-w-2xl text-sm text-slate-600 dark:text-slate-300">
+              Download institutional records as CSV or JSON. Exports contain
+              ticket metadata only - student contact details are never included.
+            </p>
+          </div>
+        </div>
       </header>
 
-      <Card className="max-w-2xl">
-        <CardHeader title="Build an export" />
-        <CardBody className="space-y-4">
-          <FormField label="Dataset" htmlFor="export-type">
-            <Select
-              id="export-type"
-              value={type}
-              onChange={(event) => setType(event.target.value as typeof type)}
-            >
-              <option value="tickets">Tickets</option>
-              <option value="analytics">Analytics</option>
-              <option value="notifications">Notifications</option>
-              <option value="audit">Audit trail</option>
-            </Select>
-          </FormField>
-          <FormField label="Format" htmlFor="export-format">
-            <Select
-              id="export-format"
-              value={format}
-              onChange={(event) =>
-                setFormat(event.target.value as typeof format)
-              }
-            >
-              <option value="csv">CSV</option>
-              <option value="json">JSON</option>
-            </Select>
-          </FormField>
-          <FormField
-            label="Department"
-            htmlFor="export-department"
-            hint="Optional"
+      <div className="grid gap-6 xl:grid-cols-3">
+        <div className="space-y-6 xl:col-span-2">
+          <SettingsSection
+            icon={ClipboardList}
+            title="1. Choose what to export"
+            description="Each dataset is scoped to your administrative permissions."
           >
-            <Select
-              id="export-department"
-              value={departmentId}
-              onChange={(event) => setDepartmentId(event.target.value)}
-            >
-              <option value="">All departments</option>
-              {(departments.data?.items ?? []).map((department) => (
-                <option key={department.id} value={department.id}>
-                  {department.name}
-                </option>
-              ))}
-            </Select>
-          </FormField>
-          <FormField
-            label="Academic period"
-            htmlFor="export-period"
-            hint="A period export covers its full date range."
+            <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Export dataset">
+              {EXPORT_DATASETS.map((entry) => {
+                const selected = entry.value === type;
+                const Icon = entry.icon;
+                return (
+                  <button
+                    key={entry.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setType(entry.value)}
+                    className={cn(
+                      "group relative overflow-hidden rounded-xl border p-4 text-left transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500",
+                      selected
+                        ? "border-indigo-400 bg-indigo-50/60 ring-1 ring-indigo-300 dark:border-indigo-500 dark:bg-indigo-500/10 dark:ring-indigo-500/40"
+                        : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700",
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span
+                        className={cn(
+                          "rounded-lg bg-gradient-to-br p-2 text-white shadow-sm",
+                          entry.accent,
+                        )}
+                      >
+                        <Icon className="h-4 w-4" aria-hidden />
+                      </span>
+                      {selected ? (
+                        <CheckCircle2
+                          className="h-4 w-4 text-indigo-600 dark:text-indigo-400"
+                          aria-hidden
+                        />
+                      ) : null}
+                    </div>
+                    <p className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
+                      {entry.label}
+                    </p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                      {entry.description}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </SettingsSection>
+
+          <SettingsSection
+            icon={Settings}
+            title="2. Refine the export"
+            description="Optional filters narrow the records without changing the columns."
           >
-            <Select
-              id="export-period"
-              value={periodId}
-              onChange={(event) => setPeriodId(event.target.value)}
-            >
-              <option value="">All periods</option>
-              {(periods.data?.items ?? []).map((period) => (
-                <option key={period.id} value={period.id}>
-                  {period.label}
-                  {period.isCurrent ? " (current)" : ""}
-                </option>
-              ))}
-            </Select>
-          </FormField>
-          <Button onClick={() => void runExport()}>Generate export</Button>
-        </CardBody>
-      </Card>
+            <div>
+              <p className="mb-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
+                File format
+              </p>
+              <div
+                className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800"
+                role="group"
+                aria-label="Export format"
+              >
+                {EXPORT_FORMATS.map((option) => {
+                  const selected = format === option.value;
+                  const Icon = option.icon;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setFormat(option.value)}
+                      className={cn(
+                        "flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-all duration-150",
+                        selected
+                          ? "bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white"
+                          : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200",
+                      )}
+                    >
+                      <Icon className="h-4 w-4" aria-hidden />
+                      {option.label}
+                      <span className="hidden text-[11px] font-normal text-slate-400 sm:inline">
+                        {option.hint}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField
+                label="Department"
+                htmlFor="export-department"
+                hint="Narrows the export to one office."
+              >
+                <Select
+                  id="export-department"
+                  value={departmentId}
+                  onChange={(event) => setDepartmentId(event.target.value)}
+                >
+                  <option value="">All departments</option>
+                  {(departments.data?.items ?? []).map((department) => (
+                    <option key={department.id} value={department.id}>
+                      {department.name}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+              <FormField
+                label="Academic period"
+                htmlFor="export-period"
+                hint="A period export covers its full date range."
+              >
+                <Select
+                  id="export-period"
+                  value={periodId}
+                  onChange={(event) => setPeriodId(event.target.value)}
+                >
+                  <option value="">All periods</option>
+                  {(periods.data?.items ?? []).map((period) => (
+                    <option key={period.id} value={period.id}>
+                      {period.label}
+                      {period.isCurrent ? " (current)" : ""}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+            </div>
+          </SettingsSection>
+
+          <div className="sticky bottom-4 z-10">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 shadow-lg shadow-slate-900/5 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
+              <p className="text-sm text-slate-600 dark:text-slate-300">
+                <span className="font-semibold text-slate-900 dark:text-white">
+                  {dataset.label}
+                </span>
+                <span className="text-slate-400"> · </span>
+                {format.toUpperCase()}
+                <span className="text-slate-400"> · </span>
+                {departmentLabel}
+                <span className="text-slate-400"> · </span>
+                {periodLabel}
+              </p>
+              <Button
+                onClick={() => void runExport()}
+                loading={running}
+                icon={<Download className="h-4 w-4" />}
+              >
+                Generate export
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        <aside className="space-y-6">
+          <Card>
+            <CardHeader
+              title="What's included"
+              description="Exports are privacy-reviewed before they leave the system."
+            />
+            <CardBody className="space-y-3">
+              <SideNote icon={ShieldCheck}>
+                Ticket metadata only: reference, status, priority, department and
+                timestamps.
+              </SideNote>
+              <SideNote icon={FileText}>
+                Student names, emails, phone numbers and message bodies are never
+                exported.
+              </SideNote>
+              <SideNote icon={CheckCircle2}>
+                The student ID column is included because the institution needs
+                it for reporting.
+              </SideNote>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Tips" />
+            <CardBody className="space-y-3">
+              <SideNote icon={Table2}>
+                CSV opens directly in Excel, Google Sheets and most BI tools.
+              </SideNote>
+              <SideNote icon={Braces}>
+                JSON keeps the exact field names and is best for scripts.
+              </SideNote>
+              <SideNote icon={Download}>
+                Your browser downloads the file; large exports may take a
+                moment.
+              </SideNote>
+            </CardBody>
+          </Card>
+        </aside>
+      </div>
     </div>
   );
 }
@@ -2570,8 +2778,8 @@ function toCsv(rows: Record<string, unknown>[]): string {
   ].join("\n");
 }
 
-function downloadCsv(csv: string, filename: string): void {
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+function downloadFile(content: string, filename: string, mimeType: string): void {
+  const blob = new Blob([content], { type: `${mimeType};charset=utf-8;` });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

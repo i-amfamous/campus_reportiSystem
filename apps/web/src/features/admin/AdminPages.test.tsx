@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { ToastProvider } from '../../components/ui';
-import { AdminSettingsPage } from './AdminPages';
+import { AdminSettingsPage, AdminReportsPage } from './AdminPages';
 import { AdminBackupsPage } from './AdminBackupsPage';
 
 function jsonResponse(payload: unknown, status = 200): Response {
@@ -62,6 +62,42 @@ describe('admin settings page', () => {
 
     await user.click(screen.getByRole('button', { name: 'Discard' }));
     expect(screen.getByText('Up to date')).toBeInTheDocument();
+  });
+});
+
+describe('admin reports page', () => {
+  test('selects a dataset and a file format', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/api/v1/departments')) return jsonResponse({ items: [] });
+        if (url.includes('/api/v1/academic-periods')) {
+          return jsonResponse({ items: [], current: null });
+        }
+        return jsonResponse({});
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderPage(<AdminReportsPage />);
+
+    expect(screen.getByRole('radio', { name: /Tickets/ })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+
+    await user.click(screen.getByRole('radio', { name: /Audit trail/ }));
+    expect(screen.getByRole('radio', { name: /Audit trail/ })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+
+    await user.click(screen.getByRole('button', { name: /JSON/ }));
+    expect(screen.getByRole('button', { name: /JSON/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 });
 
