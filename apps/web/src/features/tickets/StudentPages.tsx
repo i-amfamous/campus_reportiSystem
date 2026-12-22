@@ -408,7 +408,7 @@ export function StudentDashboardPage() {
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <Link
                 to="/tickets/new"
-                className="group inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-[0_12px_30px_-10px_rgba(255,255,255,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0e1a36]"
+                className="group inline-flex items-center justify-center gap-2 rounded-xl cta-light px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-[0_12px_30px_-10px_rgba(255,255,255,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0e1a36]"
               >
                 <Plus className="h-4 w-4 text-brand-600 transition-transform duration-200 group-hover:rotate-90" aria-hidden />
                 Create new report
@@ -917,7 +917,7 @@ export function TicketListPage() {
           <div className="flex flex-wrap items-center gap-3">
             <Link
               to="/tickets/new"
-              className="group inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-[0_12px_30px_-10px_rgba(255,255,255,0.4)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-sky-50"
+              className="group inline-flex items-center justify-center gap-2 rounded-xl cta-light px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-[0_12px_30px_-10px_rgba(255,255,255,0.4)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-sky-50"
             >
               <Plus className="h-4 w-4 text-brand-600 transition-transform group-hover:rotate-90" aria-hidden />
               Create new report
@@ -943,7 +943,7 @@ export function TicketListPage() {
                   className={cn(
                     'flex items-center justify-between rounded-2xl px-4 py-3 text-left transition-all duration-150',
                     active
-                      ? 'bg-white text-slate-950 shadow-sm'
+                      ? 'cta-light shadow-sm'
                       : 'bg-white/[0.08] text-white ring-1 ring-inset ring-white/15 hover:bg-white/[0.14]',
                   )}
                 >
@@ -1376,7 +1376,7 @@ export function NewTicketPage() {
                   setSubmittedReference(null);
                   form.reset();
                 }}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-sky-50"
+                className="inline-flex items-center justify-center gap-2 rounded-xl cta-light px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-sky-50"
               >
                 Submit another report
               </button>

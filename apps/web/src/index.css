@@ -823,3 +823,20 @@
 .dark .text-orange-800 {
   color: theme("colors.orange.300");
 }
+
+/*
+ * A light call-to-action that stays light in dark mode.
+ *
+ * The global `.dark .bg-white` override turns every white surface dark, which
+ * made the white "Create new report" buttons dark-on-dark. This utility is
+ * applied after that override and keeps the button readable in both themes.
+ */
+.cta-light {
+  background-color: #ffffff;
+  color: theme("colors.slate.950");
+}
+
+.dark .cta-light {
+  background-color: theme("colors.sky.100");
+  color: theme("colors.slate.950");
+}
