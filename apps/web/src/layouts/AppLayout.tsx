@@ -19,6 +19,7 @@ import {
   DatabaseBackup,
   CalendarRange,
   Eye,
+  Plus,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { ThemeToggle } from '../lib/theme';
@@ -132,6 +133,16 @@ export function AppLayout() {
 
   const nav = (
     <nav aria-label="Main navigation" className="flex flex-1 flex-col gap-1 p-3">
+      {!auth.isStaff ? (
+        <NavLink
+          to="/tickets/new"
+          onClick={() => setMobileOpen(false)}
+          className="mb-2 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-600 to-brand-700 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:from-brand-500 hover:to-brand-600 hover:shadow-md"
+        >
+          <Plus className="h-4 w-4 shrink-0" aria-hidden />
+          New report
+        </NavLink>
+      ) : null}
       {items.map((item) => (
         <NavLink
           key={item.to}
@@ -140,10 +151,10 @@ export function AppLayout() {
           onClick={() => setMobileOpen(false)}
           className={({ isActive }) =>
             cn(
-              'flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+              'flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
               isActive
-                ? 'bg-indigo-50 text-indigo-700'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+                ? 'bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100',
             )
           }
         >
@@ -156,10 +167,10 @@ export function AppLayout() {
         onClick={() => setMobileOpen(false)}
         className={({ isActive }) =>
           cn(
-            'flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+            'flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
             isActive
-              ? 'bg-indigo-50 text-indigo-700'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+              ? 'bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'
+              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100',
           )
         }
       >

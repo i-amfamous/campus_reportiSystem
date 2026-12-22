@@ -7,6 +7,26 @@ import {
   type TicketStatus,
 } from '@campus-resolve/shared';
 import {
+  AlertTriangle,
+  ArrowLeft,
+  Building2,
+  Check,
+  CheckCircle2,
+  Clock3,
+  Copy,
+  Download,
+  FileText,
+  Lock,
+  MessageSquare,
+  Paperclip,
+  RotateCcw,
+  Send,
+  Star,
+  Tag,
+  Upload,
+  UserCheck,
+} from 'lucide-react';
+import {
   Badge,
   Button,
   Callout,
@@ -20,6 +40,7 @@ import {
   Select,
   StatusBadge,
   Textarea,
+  cn,
   useToast,
 } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
@@ -28,6 +49,105 @@ import type { TicketDetail } from '../../types';
 import { errorMessage, useDepartmentOfficers, useTicket, useTicketMutations } from './api';
 
 const INACTIVE_STATUSES: TicketStatus[] = ['RESOLVED', 'CLOSED', 'WITHDRAWN'];
+
+const PROGRESS_STAGES = [
+  { key: 'submitted', label: 'Submitted' },
+  { key: 'assigned', label: 'Assigned' },
+  { key: 'progress', label: 'In review' },
+  { key: 'resolved', label: 'Resolved' },
+  { key: 'closed', label: 'Closed' },
+] as const;
+
+function stageIndexForStatus(status: TicketStatus): number {
+  switch (status) {
+    case 'SUBMITTED':
+    case 'AWAITING_ASSIGNMENT':
+      return 0;
+    case 'ASSIGNED':
+    case 'ACKNOWLEDGED':
+      return 1;
+    case 'IN_PROGRESS':
+    case 'AWAITING_STUDENT':
+    case 'AWAITING_EXTERNAL':
+    case 'ESCALATED':
+    case 'REOPENED':
+      return 2;
+    case 'RESOLVED':
+      return 3;
+    case 'CLOSED':
+      return 4;
+    case 'WITHDRAWN':
+    default:
+      return -1;
+  }
+}
+
+function initialsOf(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+}
+
+function CaseStepper({ status }: { status: TicketStatus }) {
+  if (status === 'WITHDRAWN') {
+    return (
+      <div className="flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-xs font-medium text-slate-200 ring-1 ring-inset ring-white/15">
+        <RotateCcw className="h-3.5 w-3.5 text-slate-300" aria-hidden />
+        This report was withdrawn before processing completed.
+      </div>
+    );
+  }
+
+  const activeIndex = stageIndexForStatus(status);
+
+  return (
+    <ol className="grid grid-cols-5 gap-2" aria-label="Report progress">
+      {PROGRESS_STAGES.map((stage, index) => {
+        const done = index < activeIndex;
+        const current = index === activeIndex;
+        return (
+          <li key={stage.key} className="flex flex-col gap-1.5">
+            <div className="flex items-center gap-2">
+              <span
+                className={cn(
+                  'h-1.5 w-full rounded-full transition-colors duration-300',
+                  done
+                    ? 'bg-emerald-400'
+                    : current
+                      ? 'bg-gradient-to-r from-sky-300 to-cyan-200'
+                      : 'bg-white/15',
+                )}
+              />
+            </div>
+            <div className="flex items-center gap-1">
+              {done ? (
+                <Check className="h-3 w-3 shrink-0 text-emerald-300" aria-hidden />
+              ) : current ? (
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-sky-300" aria-hidden />
+              ) : null}
+              <span
+                className={cn(
+                  'truncate text-[11px] font-medium',
+                  done
+                    ? 'text-emerald-200'
+                    : current
+                      ? 'text-white'
+                      : 'text-slate-300/60',
+                )}
+              >
+                {stage.label}
+              </span>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 export function TicketDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -85,38 +205,97 @@ export function TicketDetailPage() {
     if (ok) setNote('');
   };
 
-  return (
-    <div className="space-y-5">
-      <nav aria-label="Breadcrumb" className="text-xs text-slate-500">
-        <Link to={isStaffViewer ? '/staff' : '/tickets'} className="hover:text-slate-800">
-          {isStaffViewer ? 'Work queue' : 'My reports'}
-        </Link>
-        <span className="mx-1">/</span>
-        <span className="font-mono">{ticket.referenceNumber}</span>
-      </nav>
+  const copyReference = async () => {
+    try {
+      await navigator.clipboard.writeText(ticket.referenceNumber);
+      toast.push({ tone: 'success', title: 'Reference copied' });
+    } catch {
+      toast.push({ tone: 'error', title: 'Could not copy the reference number' });
+    }
+  };
 
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-mono text-xs text-slate-500">{ticket.referenceNumber}</p>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">{ticket.subject}</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {ticket.category.name} · {ticket.department.name}
-            {ticket.assignedTo
-              ? ` · handled by ${ticket.assignedTo.fullName}`
-              : ' · awaiting an officer'}
-          </p>
+  return (
+    <div className="mx-auto max-w-7xl space-y-6 pb-4">
+      {/* Modern Case Hero Banner */}
+      <section className="student-hero-surface animate-rise relative overflow-hidden rounded-3xl border border-white/10 px-6 py-6 text-white shadow-[0_24px_60px_-32px_rgba(11,20,42,0.72)] sm:px-8 sm:py-8">
+        <div aria-hidden className="student-hero-grid pointer-events-none absolute inset-0" />
+        <div aria-hidden className="student-hero-shine pointer-events-none absolute inset-0" />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-sky-400/20 blur-3xl"
+        />
+
+        <div className="relative space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-sky-100/80">
+              <Link
+                to={isStaffViewer ? '/staff' : '/tickets'}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 font-medium text-white ring-1 ring-inset ring-white/15 transition-colors hover:bg-white/20"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+                {isStaffViewer ? 'Work queue' : 'My reports'}
+              </Link>
+              <span className="text-white/40">/</span>
+              <span className="font-mono text-sky-100">{ticket.referenceNumber}</span>
+            </nav>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge status={ticket.status} label={ticket.statusLabel} />
+              <PriorityBadge priority={ticket.priority} />
+              {ticket.firstResponseOverdue || ticket.resolutionOverdue ? (
+                <Badge tone="danger">Overdue</Badge>
+              ) : null}
+              {ticket.escalationLevel > 0 ? (
+                <Badge tone="warning">Escalation level {ticket.escalationLevel}</Badge>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div className="min-w-0 max-w-3xl">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void copyReference()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-950/35 px-2.5 py-1 font-mono text-xs font-semibold text-sky-100 ring-1 ring-inset ring-white/15 transition-colors hover:bg-slate-950/55"
+                  aria-label="Copy reference number"
+                >
+                  {ticket.referenceNumber}
+                  <Copy className="h-3 w-3 text-sky-300" aria-hidden />
+                </button>
+                <span className="text-xs text-slate-200/80">
+                  Updated {relativeTime(ticket.updatedAt)}
+                </span>
+              </div>
+
+              <h1 className="mt-3 text-2xl font-semibold leading-tight tracking-[-0.025em] text-white sm:text-3xl">
+                {ticket.subject}
+              </h1>
+
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-200/90">
+                <span className="inline-flex items-center gap-1.5">
+                  <Tag className="h-3.5 w-3.5 text-sky-300" aria-hidden />
+                  {ticket.category.name}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Building2 className="h-3.5 w-3.5 text-teal-300" aria-hidden />
+                  {ticket.department.name}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <UserCheck className="h-3.5 w-3.5 text-emerald-300" aria-hidden />
+                  {ticket.assignedTo
+                    ? `Handled by ${ticket.assignedTo.fullName}`
+                    : 'Awaiting an officer'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="border-t border-white/10 pt-4">
+            <CaseStepper status={ticket.status} />
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge status={ticket.status} label={ticket.statusLabel} />
-          <PriorityBadge priority={ticket.priority} />
-          {ticket.firstResponseOverdue || ticket.resolutionOverdue ? (
-            <Badge tone="danger">Overdue</Badge>
-          ) : null}
-          {ticket.escalationLevel > 0 ? (
-            <Badge tone="warning">Escalation level {ticket.escalationLevel}</Badge>
-          ) : null}
-        </div>
-      </header>
+      </section>
 
       {ticket.status === 'AWAITING_STUDENT' ? (
         <Callout tone="warning" title="The department is waiting for your response">
@@ -131,20 +310,29 @@ export function TicketDetailPage() {
       ) : null}
 
       {error ? (
-        <div role="alert" className="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
           {error}
         </div>
       ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-3">
-        <div className="space-y-5 lg:col-span-2">
-          <Card>
-            <CardHeader title="Reported issue" />
-            <CardBody className="space-y-4">
-              <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
-                {ticket.description}
-              </p>
-              <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="space-y-6 lg:col-span-2">
+          <Card className="animate-rise-delay-1 overflow-hidden rounded-2xl border-slate-200/80 dark:border-slate-800">
+            <CardHeader
+              title="Reported issue"
+              description={`Submitted ${formatDateTime(ticket.createdAt)}`}
+            />
+            <CardBody className="space-y-5 p-6">
+              <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/50">
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                  {ticket.description}
+                </p>
+              </div>
+              <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
                 <Detail label="Submitted by" value={ticket.student.fullName} />
                 <Detail label="Student ID" value={ticket.student.studentId ?? 'Not recorded'} />
                 <Detail label="Submitted" value={formatDateTime(ticket.createdAt)} />
@@ -175,7 +363,7 @@ export function TicketDetailPage() {
             </CardBody>
           </Card>
 
-          <Card>
+          <Card className="animate-rise-delay-2 overflow-hidden rounded-2xl border-slate-200/80 dark:border-slate-800">
             <CardHeader
               title="Conversation"
               description={
@@ -183,25 +371,41 @@ export function TicketDetailPage() {
                   ? 'Public replies are visible to the student. Internal notes are not.'
                   : 'Messages between you and the department.'
               }
+              action={
+                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  <MessageSquare className="h-3 w-3" aria-hidden />
+                  {ticket.messages.length}
+                </span>
+              }
             />
-            <CardBody className="space-y-4">
+            <CardBody className="space-y-4 p-6">
               {ticket.messages.length === 0 ? (
-                <p className="text-sm text-slate-500">No messages yet.</p>
+                <div className="rounded-xl border border-dashed border-slate-200 py-10 text-center dark:border-slate-700">
+                  <MessageSquare className="mx-auto h-5 w-5 text-slate-400" aria-hidden />
+                  <p className="mt-2 text-sm font-medium text-slate-700 dark:text-slate-300">
+                    No messages yet
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    Add a follow-up detail below if you want to share anything else.
+                  </p>
+                </div>
               ) : (
-                ticket.messages.map((message) => (
-                  <MessageBubble
-                    key={message.id}
-                    body={message.body}
-                    author={message.sender.fullName}
-                    at={message.createdAt}
-                    own={message.sender.id === auth.user?.id}
-                    internal={message.visibility === 'INTERNAL'}
-                  />
-                ))
+                <div className="space-y-4">
+                  {ticket.messages.map((message) => (
+                    <MessageBubble
+                      key={message.id}
+                      body={message.body}
+                      author={message.sender.fullName}
+                      at={message.createdAt}
+                      own={message.sender.id === auth.user?.id}
+                      internal={message.visibility === 'INTERNAL'}
+                    />
+                  ))}
+                </div>
               )}
 
               {!INACTIVE_STATUSES.includes(ticket.status) ? (
-                <div className="space-y-2 border-t border-slate-100 pt-4">
+                <div className="space-y-3 border-t border-slate-100 pt-5 dark:border-slate-800">
                   <Textarea
                     value={reply}
                     onChange={(event) => setReply(event.target.value)}
@@ -216,13 +420,14 @@ export function TicketDetailPage() {
                       onClick={() => void sendReply()}
                       loading={mutations.postMessage.isPending}
                       disabled={!reply.trim()}
+                      icon={<Send className="h-4 w-4" aria-hidden />}
                     >
                       Send reply
                     </Button>
                   </div>
                 </div>
               ) : (
-                <p className="border-t border-slate-100 pt-4 text-xs text-slate-500">
+                <p className="border-t border-slate-100 pt-4 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
                   This report is {STATUS_LABELS[ticket.status].toLowerCase()} and no longer accepts
                   new messages.
                 </p>
@@ -233,7 +438,7 @@ export function TicketDetailPage() {
           <AttachmentsCard ticket={ticket} canUpload={!INACTIVE_STATUSES.includes(ticket.status)} />
         </div>
 
-        <div className="space-y-5">
+        <div className="space-y-6">
           {isStaffViewer ? (
             <StaffPanel
               ticket={ticket}
@@ -263,21 +468,30 @@ export function TicketDetailPage() {
 
           {isOwner ? <StudentPanel ticket={ticket} run={run} /> : null}
 
-          <Card>
+          <Card className="rounded-2xl border-slate-200/80 dark:border-slate-800">
             <CardHeader title="Status history" />
-            <CardBody>
+            <CardBody className="p-5">
               <ol className="space-y-4">
-                {ticket.history.map((entry) => (
-                  <li key={entry.id} className="relative border-l border-slate-200 pl-4">
-                    <span className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full bg-indigo-500" />
-                    <p className="text-sm font-medium text-slate-800">
+                {ticket.history.map((entry, idx) => (
+                  <li
+                    key={entry.id}
+                    className={cn(
+                      'relative pl-5',
+                      idx < ticket.history.length - 1 &&
+                        'before:absolute before:bottom-[-16px] before:left-[5px] before:top-3 before:w-px before:bg-slate-200 dark:before:bg-slate-700',
+                    )}
+                  >
+                    <span className="absolute left-0 top-1.5 h-[11px] w-[11px] rounded-full bg-brand-500 ring-4 ring-brand-50 dark:ring-brand-950/60" />
+                    <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
                       {historyLabel(entry.actionType)}
                     </p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       {entry.actor?.fullName ?? 'System'} · {formatDateTime(entry.createdAt)}
                     </p>
                     {entry.reason ? (
-                      <p className="mt-1 text-xs text-slate-600">{entry.reason}</p>
+                      <p className="mt-1 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
+                        {entry.reason}
+                      </p>
                     ) : null}
                   </li>
                 ))}
@@ -285,9 +499,12 @@ export function TicketDetailPage() {
             </CardBody>
           </Card>
 
-          <Card>
-            <CardHeader title="Service targets" />
-            <CardBody className="space-y-2 text-sm">
+          <Card className="rounded-2xl border-slate-200/80 dark:border-slate-800">
+            <CardHeader
+              title="Service targets"
+              action={<Clock3 className="h-4 w-4 text-slate-400" aria-hidden />}
+            />
+            <CardBody className="space-y-3 p-5 text-sm">
               <Detail
                 label="First response due"
                 value={formatDateTime(ticket.firstResponseDueAt)}
@@ -356,7 +573,7 @@ function StaffPanel({
   const closed = INACTIVE_STATUSES.includes(ticket.status);
 
   return (
-    <Card>
+    <Card className="rounded-2xl border-slate-200/80 dark:border-slate-800">
       <CardHeader title="Staff actions" description="Actions are recorded in the audit trail." />
       <CardBody className="space-y-4">
         <Button
@@ -408,7 +625,10 @@ function StaffPanel({
         {!closed ? (
           <>
             <div className="space-y-1.5">
-              <label htmlFor="resolution" className="block text-sm font-medium text-slate-700">
+              <label
+                htmlFor="resolution"
+                className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+              >
                 Resolution summary
               </label>
               <Textarea
@@ -430,8 +650,11 @@ function StaffPanel({
         ) : null}
 
         {!closed ? (
-          <div className="space-y-1.5 border-t border-slate-100 pt-4">
-            <label htmlFor="note" className="block text-sm font-medium text-slate-700">
+          <div className="space-y-1.5 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <label
+              htmlFor="note"
+              className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+            >
               Internal note
             </label>
             <Textarea
@@ -469,14 +692,37 @@ function StudentPanel({
   const [comment, setComment] = useState('');
   const mutations = useTicketMutations(ticket.id);
 
+  const hasActions =
+    ticket.status === 'RESOLVED' ||
+    ['ASSIGNED', 'ACKNOWLEDGED', 'IN_PROGRESS', 'AWAITING_EXTERNAL'].includes(ticket.status) ||
+    ['SUBMITTED', 'AWAITING_ASSIGNMENT'].includes(ticket.status);
+
+  if (!hasActions) {
+    return (
+      <Card className="rounded-2xl border-slate-200/80 dark:border-slate-800">
+        <CardHeader title="Available actions" />
+        <CardBody className="flex items-start gap-3 p-5 text-sm text-slate-600 dark:text-slate-400">
+          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-500" aria-hidden />
+          <p>
+            No actions are needed on your side right now. We will notify you as soon as there is an
+            update.
+          </p>
+        </CardBody>
+      </Card>
+    );
+  }
+
   return (
-    <Card>
+    <Card className="rounded-2xl border-slate-200/80 dark:border-slate-800">
       <CardHeader title="Available actions" />
-      <CardBody className="space-y-4">
+      <CardBody className="space-y-4 p-5">
         {ticket.status === 'RESOLVED' ? (
           <>
-            <div className="space-y-1.5">
-              <label htmlFor="reopen-reason" className="block text-sm font-medium text-slate-700">
+            <div className="space-y-2">
+              <label
+                htmlFor="reopen-reason"
+                className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+              >
                 Why is the issue still unresolved?
               </label>
               <Textarea
@@ -484,12 +730,14 @@ function StudentPanel({
                 rows={3}
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
+                placeholder="Explain what still needs attention…"
               />
             </div>
             <Button
               variant="secondary"
               className="w-full"
               disabled={reason.trim().length < 5}
+              icon={<RotateCcw className="h-4 w-4" aria-hidden />}
               onClick={() =>
                 void run(() => mutations.reopen.mutateAsync(reason), 'Report reopened')
               }
@@ -497,28 +745,36 @@ function StudentPanel({
               Reopen this report
             </Button>
 
-            <div className="space-y-2 border-t border-slate-100 pt-4">
-              <p className="text-sm font-medium text-slate-800">Rate the support you received</p>
-              <div className="flex gap-1">
-                {[1, 2, 3, 4, 5].map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setRating(value)}
-                    aria-pressed={rating === value}
-                    aria-label={`Rate ${value} out of 5`}
-                    className={`h-9 w-9 rounded-md text-sm font-semibold ${
-                      rating === value ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'
-                    }`}
-                  >
-                    {value}
-                  </button>
-                ))}
+            <div className="space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+              <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                Rate the support you received
+              </p>
+              <div className="flex items-center gap-1.5">
+                {[1, 2, 3, 4, 5].map((value) => {
+                  const active = value <= rating;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setRating(value)}
+                      aria-pressed={rating === value}
+                      aria-label={`Rate ${value} out of 5`}
+                      className={cn(
+                        'inline-flex h-10 w-10 items-center justify-center rounded-xl transition-all duration-150',
+                        active
+                          ? 'bg-amber-50 text-amber-500 ring-1 ring-inset ring-amber-200 dark:bg-amber-950/50 dark:text-amber-400 dark:ring-amber-800'
+                          : 'bg-slate-100 text-slate-400 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-500',
+                      )}
+                    >
+                      <Star className={cn('h-5 w-5', active && 'fill-current')} aria-hidden />
+                    </button>
+                  );
+                })}
               </div>
               <Textarea
                 value={comment}
                 onChange={(event) => setComment(event.target.value)}
-                placeholder="Optional comment"
+                placeholder="Optional comment about your experience"
                 rows={2}
                 aria-label="Feedback comment"
               />
@@ -544,7 +800,10 @@ function StudentPanel({
         ) ? (
           <>
             <div className="space-y-1.5">
-              <label htmlFor="escalate-reason" className="block text-sm font-medium text-slate-700">
+              <label
+                htmlFor="escalate-reason"
+                className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+              >
                 Why should this be escalated?
               </label>
               <Textarea
@@ -552,6 +811,7 @@ function StudentPanel({
                 rows={3}
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
+                placeholder="Share why this needs urgent review…"
               />
             </div>
             <Button
@@ -603,32 +863,46 @@ function AttachmentsCard({ ticket, canUpload }: { ticket: TicketDetail; canUploa
   };
 
   return (
-    <Card>
+    <Card className="overflow-hidden rounded-2xl border-slate-200/80 dark:border-slate-800">
       <CardHeader
         title="Supporting documents"
         description="Screenshots, receipts and other evidence."
+        action={
+          ticket.attachments.length > 0 ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              <Paperclip className="h-3 w-3" aria-hidden />
+              {ticket.attachments.length}
+            </span>
+          ) : null
+        }
       />
-      <CardBody className="space-y-3">
+      <CardBody className="space-y-3 p-6">
         {ticket.attachments.length === 0 ? (
-          <p className="text-sm text-slate-500">No documents attached.</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">No documents attached.</p>
         ) : (
           ticket.attachments.map((attachment) => (
             <div
               key={attachment.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/80 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/40"
             >
-              <span className="min-w-0">
-                <span className="block truncate text-sm text-slate-800">
-                  {attachment.originalFilename}
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-brand-600 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-brand-300 dark:ring-slate-700">
+                  <FileText className="h-4 w-4" aria-hidden />
                 </span>
-                <span className="text-xs text-slate-500">
-                  {formatBytes(attachment.fileSize)} · {formatDateTime(attachment.createdAt)}
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium text-slate-800 dark:text-slate-200">
+                    {attachment.originalFilename}
+                  </span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    {formatBytes(attachment.fileSize)} · {formatDateTime(attachment.createdAt)}
+                  </span>
                 </span>
-              </span>
+              </div>
               <a
                 href={`/api/v1/tickets/${ticket.id}/attachments/${attachment.id}/download`}
-                className="text-xs font-semibold text-indigo-700 hover:underline"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 ring-1 ring-inset ring-slate-200 transition-colors hover:bg-brand-50 dark:bg-slate-900 dark:text-brand-300 dark:ring-slate-700 dark:hover:bg-brand-950/60"
               >
+                <Download className="h-3.5 w-3.5" aria-hidden />
                 Download
               </a>
             </div>
@@ -636,12 +910,12 @@ function AttachmentsCard({ ticket, canUpload }: { ticket: TicketDetail; canUploa
         )}
 
         {canUpload ? (
-          <div className="flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3">
+          <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 p-4 dark:border-slate-700 dark:bg-slate-800/30">
             <FormField label="Add a document" htmlFor="attachment">
               <input
                 id="attachment"
                 type="file"
-                className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-700"
+                className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-brand-700 hover:file:bg-brand-100 dark:text-slate-300 dark:file:bg-brand-950/60 dark:file:text-brand-300"
                 onChange={(event) => setFile(event.target.files?.[0] ?? null)}
               />
             </FormField>
@@ -650,6 +924,7 @@ function AttachmentsCard({ ticket, canUpload }: { ticket: TicketDetail; canUploa
               disabled={!file}
               loading={mutations.uploadAttachment.isPending}
               onClick={() => void upload()}
+              icon={<Upload className="h-4 w-4" aria-hidden />}
             >
               Upload
             </Button>
@@ -674,24 +949,42 @@ export function MessageBubble({
   internal: boolean;
 }) {
   return (
-    <div className={`flex ${own ? 'justify-end' : 'justify-start'}`}>
-      <div
-        className={`max-w-[85%] rounded-xl px-4 py-3 text-sm ${
+    <div className={cn('flex items-end gap-2.5', own ? 'flex-row-reverse' : 'flex-row')}>
+      <span
+        aria-hidden
+        className={cn(
+          'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold',
           internal
-            ? 'border border-amber-200 bg-amber-50 text-amber-900'
+            ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200'
             : own
-              ? 'bg-indigo-600 text-white'
-              : 'bg-slate-100 text-slate-800'
-        }`}
+              ? 'bg-brand-600 text-white'
+              : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200',
+        )}
+      >
+        {initialsOf(author)}
+      </span>
+      <div
+        className={cn(
+          'max-w-[82%] rounded-2xl px-4 py-3 text-sm shadow-sm',
+          internal
+            ? 'rounded-bl-md border border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
+            : own
+              ? 'rounded-br-md bg-gradient-to-br from-brand-600 to-brand-700 text-white'
+              : 'rounded-bl-md border border-slate-200/80 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100',
+        )}
       >
         {internal ? (
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide">
+          <p className="mb-1 inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide">
+            <Lock className="h-3 w-3" aria-hidden />
             Internal note, staff only
           </p>
         ) : null}
-        <p className="whitespace-pre-wrap">{body}</p>
+        <p className="whitespace-pre-wrap leading-relaxed">{body}</p>
         <p
-          className={`mt-1 text-[11px] ${own && !internal ? 'text-indigo-100' : 'text-slate-500'}`}
+          className={cn(
+            'mt-1.5 text-[11px]',
+            own && !internal ? 'text-sky-100/85' : 'text-slate-500 dark:text-slate-400',
+          )}
         >
           {author} · {formatDateTime(at)}
         </p>
@@ -703,8 +996,10 @@ export function MessageBubble({
 function Detail({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-xs uppercase tracking-wide text-slate-500">{label}</dt>
-      <dd className="text-sm text-slate-800">{value}</dd>
+      <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        {label}
+      </dt>
+      <dd className="mt-0.5 text-sm font-medium text-slate-800 dark:text-slate-200">{value}</dd>
     </div>
   );
 }
