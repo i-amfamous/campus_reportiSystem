@@ -142,7 +142,7 @@ export function AdminBackupsPage() {
           </div>
           <div className="flex flex-wrap gap-2">
             <Button
-              variant="secondary"
+              variant="warning"
               onClick={() => setRestoreOpen(true)}
               icon={<ArrowDownToLine className="h-4 w-4" />}
             >

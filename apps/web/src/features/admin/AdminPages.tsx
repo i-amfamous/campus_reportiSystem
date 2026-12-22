@@ -677,7 +677,7 @@ function RetryFailedNotifications({ className }: { className?: string } = {}) {
 
   return (
     <Button
-      variant="secondary"
+      variant="warning"
       className={cn("w-full", className)}
       loading={retry.isPending}
       onClick={() => retry.mutate()}
@@ -1045,7 +1045,7 @@ export function AdminUsersPage() {
                             {user.accountStatus === "ACTIVE" ? (
                               <Button
                                 size="sm"
-                                variant="secondary"
+                                variant="warning"
                                 onClick={() =>
                                   updateStatus.mutate({
                                     userId: user.id,
@@ -1058,7 +1058,7 @@ export function AdminUsersPage() {
                             ) : (
                               <Button
                                 size="sm"
-                                variant="secondary"
+                                variant="success"
                                 onClick={() =>
                                   updateStatus.mutate({
                                     userId: user.id,
@@ -2269,7 +2269,7 @@ export function AdminAcademicPeriodsPage() {
                       {!period.isCurrent ? (
                         <Button
                           size="sm"
-                          variant="secondary"
+                          variant="success"
                           loading={setCurrent.isPending}
                           onClick={() => activate(period)}
                         >

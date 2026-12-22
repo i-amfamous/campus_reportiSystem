@@ -640,6 +640,7 @@ function StaffPanel({
               />
             </div>
             <Button
+              variant="success"
               className="w-full"
               disabled={resolution.trim().length < 10}
               onClick={() => onResolve(resolution)}
@@ -734,7 +735,7 @@ function StudentPanel({
               />
             </div>
             <Button
-              variant="secondary"
+              variant="warning"
               className="w-full"
               disabled={reason.trim().length < 5}
               icon={<RotateCcw className="h-4 w-4" aria-hidden />}
@@ -815,7 +816,7 @@ function StudentPanel({
               />
             </div>
             <Button
-              variant="secondary"
+              variant="warning"
               className="w-full"
               disabled={reason.trim().length < 5}
               onClick={() =>

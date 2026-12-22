@@ -17,20 +17,37 @@ export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
 }
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'subtle';
+type ButtonVariant =
+  | 'primary'
+  | 'secondary'
+  | 'ghost'
+  | 'danger'
+  | 'success'
+  | 'warning'
+  | 'subtle';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
+/**
+ * Action colours carry meaning, the same way they do in the physical world:
+ * blue for the main path forward, green for completing or restoring, amber for
+ * caution and reversible changes, red for destructive or irreversible ones,
+ * grey for everything that is merely an alternative.
+ */
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    'bg-indigo-600 text-white shadow-sm hover:bg-indigo-700 focus-visible:outline-indigo-600 disabled:bg-indigo-300',
+    'bg-indigo-600 text-white shadow-sm shadow-indigo-600/25 hover:bg-indigo-700 hover:shadow-md hover:shadow-indigo-600/30 active:bg-indigo-800 focus-visible:outline-indigo-600 disabled:bg-indigo-300 disabled:shadow-none',
   secondary:
-    'bg-white text-slate-800 ring-1 ring-inset ring-slate-300 shadow-sm hover:bg-slate-50 focus-visible:outline-slate-500 disabled:text-slate-400',
+    'bg-white text-slate-800 ring-1 ring-inset ring-slate-300 shadow-sm hover:bg-slate-50 hover:ring-slate-400 active:bg-slate-100 focus-visible:outline-slate-500 disabled:text-slate-400 disabled:shadow-none',
   ghost:
-    'bg-transparent text-slate-700 hover:bg-slate-100 focus-visible:outline-slate-500 disabled:text-slate-400',
+    'bg-transparent text-slate-700 hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-slate-500 disabled:text-slate-400',
   danger:
-    'bg-rose-600 text-white shadow-sm hover:bg-rose-700 focus-visible:outline-rose-600 disabled:bg-rose-300',
+    'bg-rose-600 text-white shadow-sm shadow-rose-600/25 hover:bg-rose-700 hover:shadow-md hover:shadow-rose-600/30 active:bg-rose-800 focus-visible:outline-rose-600 disabled:bg-rose-300 disabled:shadow-none',
+  success:
+    'bg-emerald-600 text-white shadow-sm shadow-emerald-600/25 hover:bg-emerald-700 hover:shadow-md hover:shadow-emerald-600/30 active:bg-emerald-800 focus-visible:outline-emerald-600 disabled:bg-emerald-300 disabled:shadow-none',
+  warning:
+    'bg-amber-400 text-amber-950 shadow-sm shadow-amber-500/25 hover:bg-amber-300 hover:shadow-md hover:shadow-amber-500/30 active:bg-amber-500 focus-visible:outline-amber-500 disabled:bg-amber-200 disabled:shadow-none',
   subtle:
-    'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-100 hover:bg-indigo-100 focus-visible:outline-indigo-500',
+    'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-100 hover:bg-indigo-100 active:bg-indigo-200 focus-visible:outline-indigo-500 disabled:opacity-60',
 };
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
@@ -64,7 +81,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       disabled={disabled || loading}
       className={cn(
-        'inline-flex items-center justify-center rounded-lg font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed',
+        'inline-flex items-center justify-center rounded-lg font-medium transition-all duration-150 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 active:translate-y-px disabled:cursor-not-allowed',
         BUTTON_VARIANTS[variant],
         BUTTON_SIZES[size],
         className,
