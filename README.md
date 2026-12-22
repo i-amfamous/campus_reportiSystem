@@ -34,8 +34,8 @@ assets are all in this repository.
 
 **For students**
 
-- Register and sign in with an institutional email address
-  (`10234567@live.gctu.edu.gh`; the numeric local part is the student ID).
+- Register and sign in with any email address; an institutional address from
+  any university, college or school is welcome. The student ID is optional.
 - File a report against a category and a department, with course context,
   receipts and screenshots.
 - Receive a reference number (`CR-2026-000123`) immediately.

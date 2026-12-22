@@ -699,12 +699,13 @@ export function RegisterPage() {
             htmlFor="email"
             required
             error={form.formState.errors.email?.message}
-            hint="Enter the email address you will use to sign in."
+            hint="Use your institution email. Any university, college or school domain is accepted."
           >
             <Input
               id="email"
               type="email"
               autoComplete="email"
+              placeholder="you@your-university.edu.gh"
               {...form.register("email")}
             />
           </FormField>

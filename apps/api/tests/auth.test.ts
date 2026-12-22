@@ -81,6 +81,28 @@ describe('authentication', () => {
       expect(user?.studentId).toBeNull();
     });
 
+    it.each([
+      '2425400070@live.gctu.edu.gh',
+      'student@university-of-ghana.edu.gh',
+      'student@knust.edu.gh',
+      'student@oxford.ac.uk',
+      'student@mit.edu',
+      'student@universite.edu.sn',
+    ])('accepts any institution email domain: %s', async (email) => {
+      const response = await client.post('/api/v1/auth/register', {
+        fullName: 'Institutional Student',
+        email,
+        password: TEST_PASSWORD,
+        acceptTerms: true,
+      });
+
+      expect(response.status).toBe(201);
+      expect(response.body.email).toBe(email);
+      const user = await prisma.user.findUnique({ where: { email } });
+      expect(user).not.toBeNull();
+      expect(user?.accountStatus).toBe('PENDING_VERIFICATION');
+    });
+
     it('rejects a duplicate registration', async () => {
       await createUser({ email: 'ama@example.com', roles: ['STUDENT'] });
       const response = await client.post('/api/v1/auth/register', {
