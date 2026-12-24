@@ -1,14 +1,15 @@
 # Campus Resolve: production launch guide
 
-This app runs as four pieces: the Vite web app, an Express API, PostgreSQL,
-and a background worker. Email and reminders depend on the worker. The web
+This app runs as four pieces: the Vite web app, an Express API, a
+PostgreSQL-compatible TiDB Cloud Starter database, and a background worker. Email and reminders depend on the worker. The web
 container already proxies `/api` to the API, so keeping the web app and API on
 one domain preserves the secure session cookie behavior.
 
 ## A practical hosting choice
 
 For a first real launch, use a small Linux VPS running the repository's Docker
-Compose stack, a managed PostgreSQL service, and Resend for transactional email.
+Compose stack, PostgreSQL-compatible TiDB Cloud Starter, and Resend for
+transactional email.
 Keep the web app and API on the same domain. The existing compose file stores
 attachments on a persistent Docker volume; keep that volume and include it in
 your backups. This is usually the simplest low-cost path for this particular
@@ -17,20 +18,24 @@ storage.
 
 Free plans are useful for a preview, not for a campus production service:
 
-- Render offers free web services, but they sleep after inactivity; its free
-  Postgres expires after 30 days. Its docs explicitly say free instances are
-  not for production. [Render free instance limits](https://render.com/docs/free)
+- Render offers free web services, but they sleep after inactivity. Its docs
+  explicitly say free instances are not for production.
+  [Render free instance limits](https://render.com/docs/free)
+- TiDB Cloud Starter's PostgreSQL-compatible tier is in public preview (no
+  logical replication/CDC), so use it for development and evaluation and plan a
+  production-ready database before launch.
+  [TiDB Cloud PostgreSQL compatibility](https://docs.pingcap.com/tidbcloud/postgresql-compatibility/)
 - Supabase Free gives a managed Postgres database, but projects pause after a
   week of inactivity and the plan has no automatic backups. Use it for
   development or a demo, not the only production copy of student reports.
   [Supabase pricing](https://supabase.com/pricing)
 - Cloudflare Pages is a good free static frontend host, but this project still
-  needs a persistent Node API, worker, PostgreSQL and private attachment
+  needs a persistent Node API, worker, the TiDB Cloud database and private attachment
   storage. It does not replace those services.
 
 If you want a managed platform instead of maintaining a VPS, Render can host
-the frontend, API and worker as separate paid services, with a paid managed
-Postgres database. Give the API a persistent disk for attachments, keep one API
+the frontend, API and worker as separate paid services, with the TiDB Cloud
+database. Give the API a persistent disk for attachments, keep one API
 instance unless storage is moved to object storage, and set the web app's API
 origin/proxy configuration carefully. Avoid its free instances for the actual
 launch.
@@ -42,7 +47,7 @@ launch.
 1. Register a domain or subdomain, for example `reports.your-campus.edu.gh`.
 2. Create a Linux VPS and point the domain's DNS `A` record at its public IP.
 3. Install Docker Engine and the Docker Compose plugin on the server. Allow
-   inbound HTTPS (443) and SSH only; do not expose PostgreSQL to the internet.
+   inbound HTTPS (443) and SSH only; do not expose database ports to the internet.
 4. Clone this repository on the server and enter its root directory.
 
 The web container currently listens on port 80 and the API container on 4000.
@@ -53,9 +58,12 @@ same domain.
 
 ### 2. Create the production database
 
-Create a managed PostgreSQL database in the same region as the application.
-Copy its TLS-enabled connection string into `DATABASE_URL`. Use a separate
-database or project for staging; do not test migrations against production.
+Create a PostgreSQL-compatible TiDB Cloud Starter instance and copy its
+TLS-enabled pgwire connection string from **Connect → PostgreSQL CLI** into
+`DATABASE_URL` (append `?sslmode=require`). Use a separate database or project
+for staging; do not test migrations against production. To carry over data from
+an existing PostgreSQL database, see `npm run db:copy-to-tidb` in
+[`operations.md`](./operations.md) §3.6.
 
 ### 3. Set secrets and production URLs
 
@@ -69,7 +77,7 @@ Set these values for a real HTTPS hostname:
 ```dotenv
 NODE_ENV=production
 SESSION_SECRET=<output of openssl rand -hex 32>
-DATABASE_URL=<managed TLS PostgreSQL URL>
+DATABASE_URL=postgresql://<user>.postgres:<PASSWORD>@<prefix>.gateway01.us-east-1.prod.aws.pg.tidbcloud.com:5432/<DB>?sslmode=require
 COMPOSE_APP_URL=https://reports.your-campus.edu.gh
 COMPOSE_API_URL=https://reports.your-campus.edu.gh
 COMPOSE_CORS_ORIGINS=https://reports.your-campus.edu.gh
@@ -129,13 +137,13 @@ accounts or use demo credentials in production.
 - Confirm the worker is running with `docker compose ps`; inspect its logs with
   `docker compose logs worker`.
 - Check `/healthz`, `/readyz`, and the admin system health page.
-- Verify backups exist for both PostgreSQL and the attachment volume, and do a
+- Verify backups exist for both the TiDB Cloud database and the attachment volume, and do a
   restore drill before real users depend on the system.
 
 ## Keep it healthy
 
-- Run database migrations as part of each release, before switching traffic to
-  code that depends on them.
+- Run database migrations (`npm run db:apply-migrations`) as part of each
+  release, before switching traffic to code that depends on them.
 - Back up the database and attachment files together. A database row without
   its uploaded file is not a usable backup.
 - Keep the API to one instance while attachments use its local volume. For

@@ -468,7 +468,10 @@ export async function getVisitorAnalytics(
   }
   const rangeEnd = nextBucket(currentBucket, granularity);
 
-  const [totalVisits, uniqueVisitors, todayCount, weekCount, monthCount, yearCount, rows, uniqueMonthRows, topPages, topCountries, topReferrers, recent] =
+  // Bucket in application code instead of using PostgreSQL's date_trunc():
+  // PostgreSQL-compatible TiDB Cloud Starter does not implement all PostgreSQL
+  // date/time functions, while Prisma queries work identically on both engines.
+  const [totalVisits, uniqueVisitors, todayCount, weekCount, monthCount, yearCount, visitsInRange, uniqueMonthRows, topPages, topCountries, topReferrers, recent] =
     await Promise.all([
       prisma.visit.count(),
       prisma.visitor.count(),
@@ -476,20 +479,15 @@ export async function getVisitorAnalytics(
       prisma.visit.count({ where: { createdAt: { gte: week } } }),
       prisma.visit.count({ where: { createdAt: { gte: month } } }),
       prisma.visit.count({ where: { createdAt: { gte: year } } }),
-      prisma.$queryRaw<Array<{ bucket: Date; visits: bigint; visitors: bigint }>>`
-        SELECT date_trunc(${granularity}, "createdAt") AS bucket,
-               COUNT(*)::bigint AS visits,
-               COUNT(DISTINCT "visitorId")::bigint AS visitors
-          FROM visits
-         WHERE "createdAt" >= ${firstBucket} AND "createdAt" < ${rangeEnd}
-         GROUP BY 1
-         ORDER BY 1
-      `,
-      prisma.$queryRaw<Array<{ count: bigint }>>`
-        SELECT COUNT(DISTINCT "visitorId")::bigint AS count
-          FROM visits
-         WHERE "createdAt" >= ${month}
-      `,
+      prisma.visit.findMany({
+        where: { createdAt: { gte: firstBucket, lt: rangeEnd } },
+        select: { createdAt: true, visitorId: true },
+      }),
+      prisma.visit.findMany({
+        where: { createdAt: { gte: month } },
+        distinct: ['visitorId'],
+        select: { visitorId: true },
+      }),
       prisma.visit.groupBy({ by: ['path'], _count: { _all: true } }),
       prisma.visit.groupBy({ by: ['country'], _count: { _all: true } }),
       prisma.visit.groupBy({ by: ['referrer'], _count: { _all: true } }),
@@ -502,12 +500,16 @@ export async function getVisitorAnalytics(
       }),
     ]);
 
-  const counts = new Map<string, { visits: number; visitors: number }>();
-  for (const row of rows) {
-    counts.set(new Date(row.bucket).toISOString(), {
-      visits: Number(row.visits),
-      visitors: Number(row.visitors),
-    });
+  const counts = new Map<string, { visits: number; visitorIds: Set<string> }>();
+  for (const visit of visitsInRange) {
+    const key = bucketStart(visit.createdAt, granularity).toISOString();
+    let entry = counts.get(key);
+    if (!entry) {
+      entry = { visits: 0, visitorIds: new Set() };
+      counts.set(key, entry);
+    }
+    entry.visits += 1;
+    entry.visitorIds.add(visit.visitorId);
   }
 
   const series: VisitorSeriesPoint[] = [];
@@ -518,7 +520,7 @@ export async function getVisitorAnalytics(
       bucket: key,
       label: formatBucketLabel(cursor, granularity),
       visits: entry?.visits ?? 0,
-      uniqueVisitors: entry?.visitors ?? 0,
+      uniqueVisitors: entry?.visitorIds.size ?? 0,
     });
     cursor = nextBucket(cursor, granularity);
   }
@@ -537,7 +539,7 @@ export async function getVisitorAnalytics(
       thisWeek: weekCount,
       thisMonth: monthCount,
       thisYear: yearCount,
-      uniqueThisMonth: Number(uniqueMonthRows[0]?.count ?? 0n),
+      uniqueThisMonth: uniqueMonthRows.length,
     },
     series,
     topPages: topPages

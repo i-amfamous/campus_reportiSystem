@@ -19,6 +19,7 @@ const TABLES = [
   'ticket_attachments',
   'ticket_messages',
   'tickets',
+  'academic_periods',
   'visits',
   'visitors',
   'department_holidays',
@@ -40,13 +41,18 @@ const TABLES = [
   'counters',
 ];
 
-/** Truncates every table and re-creates the canonical roles and permissions. */
+/**
+ * Clears every table in child-before-parent order and re-creates the canonical
+ * roles and permissions. DELETE is used rather than TRUNCATE ... CASCADE because
+ * PostgreSQL-compatible TiDB Cloud Starter only supports single-table TRUNCATE
+ * without CASCADE, RESTART IDENTITY or RESTRICT.
+ */
 export async function resetDatabase(): Promise<void> {
   const { resetAllRateLimiters } = await import('../../src/middleware/rateLimit');
   resetAllRateLimiters();
-  await prisma.$executeRawUnsafe(
-    `TRUNCATE TABLE ${TABLES.map((table) => `"${table}"`).join(', ')} RESTART IDENTITY CASCADE;`,
-  );
+  for (const table of TABLES) {
+    await prisma.$executeRawUnsafe(`DELETE FROM "${table}";`);
+  }
   await seedRolesAndPermissions();
 }
 

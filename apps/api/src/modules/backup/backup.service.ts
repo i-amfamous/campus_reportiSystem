@@ -40,9 +40,6 @@ import {
   type BackupTable,
 } from "./archive";
 
-/** Advisory lock key that serialises concurrent restores. */
-const RESTORE_ADVISORY_LOCK = 817_204_773;
-
 /** The `system_settings` key that tells the worker to hold back. */
 export const RESTORE_LOCK_KEY = "system.restoreLock";
 
@@ -476,10 +473,11 @@ export async function restoreBackup(
 
     await prisma.$transaction(
       async (tx) => {
-        // Serialise concurrent restores on the same database. The lock
-        // function returns `void`, so a constant is selected next to it to
-        // give the driver a type it can read.
-        await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(${RESTORE_ADVISORY_LOCK})`;
+        // Serialise concurrent restores on the same database. PostgreSQL-
+        // compatible TiDB Cloud Starter does not support pg_advisory_xact_lock,
+        // so we lock the restore-lock row created by setRestoreLock() with a
+        // transaction-scoped row lock instead.
+        await tx.$queryRaw`SELECT "key" FROM system_settings WHERE "key" = ${RESTORE_LOCK_KEY} FOR UPDATE`;
 
         const models = modelsOf(tx);
 

@@ -83,7 +83,9 @@ campus-resolve/
 │   ├── api-reference.md Every endpoint, error code and permission
 │   └── operations.md    Local setup, deployment, runbooks and incident playbooks
 ├── scripts/
-│   └── local-postgres.mjs  Development PostgreSQL on port 5433
+│   ├── local-postgres.mjs            Offline PostgreSQL stand-in on port 5433
+│   ├── apply-migrations.mjs          Applies migration SQL without advisory locks
+│   └── migrate-postgres-to-tidb.mjs  Copies PostgreSQL data into TiDB Cloud
 ├── docker-compose.yml
 └── package.json        npm workspaces monorepo
 ```
@@ -94,10 +96,10 @@ campus-resolve/
 
 ```bash
 npm install
-node scripts/local-postgres.mjs start
-cp .env.example .env            # set SESSION_SECRET and BOOTSTRAP_ADMIN_*
+cp .env.example .env            # set DATABASE_URL (TiDB Cloud), SESSION_SECRET, BOOTSTRAP_ADMIN_*
+node scripts/local-postgres.mjs start   # offline stand-in for local tests
 npm run prisma:generate
-npm run prisma:deploy
+npm run db:apply-migrations     # or `npm run prisma:deploy` on local PostgreSQL
 npm run seed
 ```
 
@@ -135,28 +137,43 @@ where the invitee chooses their own password and the account becomes active.
 | `npm run seed`          | Roles, permissions, departments, categories and the bootstrap admin. |
 | `npm run prisma:studio` | A browser view of the database.                                      |
 
-### Starting the database
+### Database: TiDB Cloud Starter (PostgreSQL-compatible)
 
-Campus Resolve uses **PostgreSQL**. A development cluster is bundled with the
-repository and listens on port `5433`, so no system-wide PostgreSQL is needed.
-A local MySQL server, if one is running, is not used by this project.
+Campus Resolve's database is **PostgreSQL-compatible TiDB Cloud Starter**, which
+speaks the PostgreSQL wire protocol (pgwire v3) on port `5432` with TLS
+(`?sslmode=require`). Prisma's `postgresql` connector and the PostgreSQL
+migrations are used unchanged; see
+[`docs/operations.md`](docs/operations.md) for the TiDB compatibility notes and
+the exact deployment connection string.
+
+To move an existing PostgreSQL database into TiDB Cloud:
 
 ```bash
-npm run db:start     # start PostgreSQL and create the databases if missing
+PG_DATABASE_URL='postgresql://...' \
+TIDB_DATABASE_URL='postgresql://...?sslmode=require' \
+  npm run db:copy-to-tidb
+```
+
+The local PostgreSQL cluster bundled with the repository (port `5433`) is an
+**offline stand-in** used by the test suite and for local development without
+network access. A local MySQL server, if one is running, is not used by this
+project.
+
+```bash
+npm run db:start     # start local PostgreSQL and create the databases if missing
 npm run db:status    # check whether it is running
 npm run db:url       # print the connection URL
 npm run db:stop      # stop it
 ```
 
-On the first run, or after pulling a fresh checkout, apply the schema and load
-the seed data:
+To apply schema migrations to TiDB Cloud or local PostgreSQL:
 
 ```bash
-npm run prisma:deploy   # apply the migrations — safe to re-run
-npm run seed            # roles, departments, categories, bootstrap admin
+npm run db:apply-migrations   # safe to re-run; skips Prisma's advisory lock
+npm run seed                  # roles, departments, categories, bootstrap admin
 ```
 
-`npm run prisma:deploy` prints "No pending migrations to apply" when the
+`npm run db:apply-migrations` prints `skip ... (already applied)` when the
 database is already up to date, so it is safe to run every time. The seed
 script is idempotent as well.
 

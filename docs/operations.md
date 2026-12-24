@@ -11,25 +11,28 @@ endpoints described in [`api-reference.md`](./api-reference.md).
 
 ### 1.1 Prerequisites
 
-| Requirement | Version                                          |
-| ----------- | ------------------------------------------------ |
-| Node.js     | ≥ 20.11.0                                        |
-| npm         | ≥ 10                                             |
-| PostgreSQL  | 15+ (a bundled copy is provided for development) |
+| Requirement                                   | Version                                          |
+| --------------------------------------------- | ------------------------------------------------ |
+| Node.js                                       | ≥ 20.11.0                                        |
+| npm                                           | ≥ 10                                             |
+| PostgreSQL-compatible TiDB Cloud Starter      | connection string with `?sslmode=require`        |
+| PostgreSQL (offline stand-in for local tests) | 15+ (a bundled copy is provided for development) |
 
-No system-wide PostgreSQL installation is needed for development. The
-`embedded-postgres` package ships the official PostgreSQL binaries, and
-`scripts/local-postgres.mjs` manages a local cluster.
+Campus Resolve uses PostgreSQL-compatible TiDB Cloud Starter over pgwire v3 on
+port 5432. For offline development and tests, no system-wide PostgreSQL
+installation is needed: the `embedded-postgres` package ships the official
+PostgreSQL binaries and `scripts/local-postgres.mjs` manages a local stand-in
+cluster.
 
 ### 1.2 First run
 
 ```bash
 npm install
-node scripts/local-postgres.mjs start     # starts PostgreSQL on port 5433
-cp .env.example .env                     # then edit SESSION_SECRET
+cp .env.example .env                     # set DATABASE_URL (TiDB Cloud), SESSION_SECRET, BOOTSTRAP_ADMIN_*
+node scripts/local-postgres.mjs start     # local stand-in on port 5433 for tests
 npm run prisma:generate
-npm run prisma:deploy                    # applies the migrations
-npm run seed                             # roles, departments, categories, super admin
+npm run db:apply-migrations               # applies the migration SQL to DATABASE_URL
+npm run seed                              # roles, departments, categories, super admin
 ```
 
 The bootstrap super-administrator credentials come from `BOOTSTRAP_ADMIN_EMAIL`
@@ -51,7 +54,7 @@ browser only ever talks to one origin during development.
 > escalated and no email is delivered. Ticket creation and staff actions still
 > work, but students would never hear about progress.
 
-### 1.4 Local PostgreSQL management
+### 1.4 Local PostgreSQL stand-in (offline development & tests)
 
 ```bash
 node scripts/local-postgres.mjs status
@@ -72,7 +75,8 @@ npm run test:web     # Vitest + Testing Library
 npm run verify       # lint + typecheck + API tests + production build
 ```
 
-The API suite truncates every table before each test, so never point
+The API suite deletes every table before each test (single-table `TRUNCATE` and
+`CASCADE` are not supported on TiDB Cloud Starter), so never point
 `TEST_DATABASE_URL` at a database that holds real data.
 
 ---
@@ -118,13 +122,13 @@ on as soon as the site is reachable over HTTPS.
 
 ### 3.1 Docker Compose (single host)
 
-`docker-compose.yml` in the repository root starts PostgreSQL, the API, the
-worker and the web application:
+`docker-compose.yml` in the repository root starts the API, the worker and the
+web application against TiDB Cloud Starter:
 
 ```bash
-cp .env.example .env      # set SESSION_SECRET and BOOTSTRAP_ADMIN_EMAIL/PASSWORD
+cp .env.example .env      # set DATABASE_URL (TiDB Cloud), SESSION_SECRET, BOOTSTRAP_ADMIN_*
 docker compose up -d --build
-docker compose exec api npx prisma migrate deploy
+docker compose exec api node scripts/apply-migrations.mjs
 docker compose exec api npm run seed:prod
 docker compose ps
 ```
@@ -184,14 +188,19 @@ exactly.
 
 The demo deployment lives in the Render workspace **Famous Tech**, project
 **Campus Resolve**, environment **Production** (`evm-dcg61tu1egvs73fg2io0`).
-It was created with the Render CLI (`render postgres create`,
-`render services create`) and is mirrored by [`render.yaml`](../render.yaml).
+The services were created with the Render CLI (`render services create`) and are
+mirrored by [`render.yaml`](../render.yaml). The database is
+**PostgreSQL-compatible TiDB Cloud Starter**
+(`<prefix>.gateway01.us-east-1.prod.aws.pg.tidbcloud.com:5432`), reached over
+pgwire v3 with TLS (`?sslmode=require`). Set `DATABASE_URL` to that connection
+string on both `campus-resolve-api` and any worker service; the old Render
+Postgres instance `campus-resolve-db` is decommissioned after the data copy.
 
 | Resource              | Type                | Plan | URL / address                                   |
 | --------------------- | ------------------- | ---- | ----------------------------------------------- |
 | `campus-resolve-web`  | web service (Docker) | free | https://campus-resolve-web.onrender.com          |
 | `campus-resolve-api`  | web service (Node)   | free | https://campus-resolve-api-62pj.onrender.com     |
-| `campus-resolve-db`   | Render Postgres 16   | free | internal host `dpg-dcg9jpq9lscs73c291k0-a`       |
+| Database              | TiDB Cloud Starter   | free | `...pg.tidbcloud.com:5432` (PostgreSQL-compatible) |
 
 **One origin.** The browser only talks to `campus-resolve-web`. Its nginx
 image serves the Vite build and proxies `/api/` to the API with
@@ -205,10 +214,16 @@ network traffic. Both services run in Frankfurt, next to the database.
 API start command runs, in order:
 
 ```bash
-npx --no-install prisma migrate deploy --schema apps/api/prisma/schema.prisma
+node scripts/apply-migrations.mjs
 node apps/api/dist/seed.js
-node apps/api/dist/server.js
+WORKER_INLINE=true node apps/api/dist/server.js
 ```
+
+`prisma migrate deploy` is not used against TiDB Cloud Starter because Prisma's
+PostgreSQL migration engine acquires a `pg_advisory_lock`, which TiDB Cloud
+Starter does not implement. `scripts/apply-migrations.mjs` applies the same
+`migration.sql` files directly over pgwire and tracks them in
+`campus_resolve_migrations`.
 
 The seed is idempotent and never resets an existing administrator password, so
 running it at every boot is safe.
@@ -234,22 +249,51 @@ them. Pushes to `main` auto-deploy both services.
   ephemeral filesystem and disappear on redeploy or restart.
 - Both services sleep after 15 minutes of inactivity; the first request
   afterwards takes up to a minute.
-- Render free Postgres expires 30 days after creation (this instance:
-  2027-01-14). Download a backup or upgrade before then.
+- PostgreSQL-compatible TiDB Cloud Starter is in public preview and is intended
+  for development and evaluation, not production workloads.
 
 To make it production-grade, add the `campus-resolve-worker` service and a
 1 GB disk mounted at `/var/lib/campus-resolve/attachments` (see the commented
-block in `render.yaml`), set `STORAGE_DIR` to that mount path, move the
-database to a paid plan, and switch `EMAIL_PROVIDER` to `resend` or `brevo`
-with a verified sending domain.
+block in `render.yaml`), set `STORAGE_DIR` to that mount path, move off public
+preview when TiDB Cloud announces GA / a production tier, and switch
+`EMAIL_PROVIDER` to `resend` or `brevo` with a verified sending domain.
+
+### 3.6 Copying existing PostgreSQL data into TiDB Cloud
+
+TiDB Cloud Starter in public preview has no logical replication, so the final
+copy requires a short maintenance window with source writes stopped. The schema
+is applied first while all tables are empty (TiDB Cloud may not be able to add
+a primary key to a non-empty table), then rows are copied in
+parent-before-child order.
+
+```bash
+PG_DATABASE_URL='postgresql://campus_resolve:campus_resolve@localhost:5433/campus_resolve' \
+TIDB_DATABASE_URL='postgresql://<user>.postgres:<PASSWORD>@<prefix>.gateway01.us-east-1.prod.aws.pg.tidbcloud.com:5432/<DB>?sslmode=require' \
+  npm run db:copy-to-tidb
+```
+
+The script (`scripts/migrate-postgres-to-tidb.mjs`):
+
+1. Generates the baseline DDL from `apps/api/prisma/schema.prisma` with
+   `prisma migrate diff` and applies it to the empty TiDB database. It refuses
+   to run if target tables already exist.
+2. Merges duplicate rows that violate unique indexes declared by the Prisma
+   schema (the existing local database had three duplicate `categories.name`
+   values) and rewrites referencing foreign keys to the canonical row.
+3. Copies every table in batches, then compares row counts.
+
+Afterwards, point `DATABASE_URL` at TiDB Cloud for local development and in
+Render, run `npm run seed` (idempotent), restart the API and worker, and verify
+tickets, messages, users and jobs in the app.
 
 ---
 
 ## 4. The background worker
 
 The worker is a separate process from the API and can be scaled horizontally.
-It claims jobs with `SELECT … FOR UPDATE SKIP LOCKED`, so two workers never
-process the same job.
+It claims jobs with a compare-and-swap `UPDATE … WHERE status = 'PENDING'`,
+which is atomic on TiDB Cloud Starter (unlike PostgreSQL's
+`FOR UPDATE SKIP LOCKED`), so two workers never process the same job.
 
 ```bash
 npm run dev:worker          # development
@@ -336,12 +380,17 @@ Back up two things:
 Both must be restored together: an attachment row without its file is a broken
 document, and a file without its row is unreachable.
 
-A typical nightly job:
+A typical nightly job (TiDB Cloud Starter also provides console backups):
 
 ```bash
-pg_dump "$DATABASE_URL" | gzip > "backup-$(date +%F).sql.gz"
+pg_dump --no-owner --no-privileges "$DATABASE_URL" | gzip > "backup-$(date +%F).sql.gz"
 tar czf "attachments-$(date +%F).tar.gz" "$STORAGE_DIR"
 ```
+
+When restoring a full dump into an empty TiDB Cloud Starter database, import the
+schema first (`pg_dump --schema-only --no-owner --no-privileges | psql`), then
+the data (`pg_dump --data-only --no-owner --no-privileges | psql`), because
+TiDB Cloud Starter may not be able to add a primary key to a non-empty table.
 
 ---
 

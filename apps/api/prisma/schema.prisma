@@ -1,4 +1,7 @@
-// Campus Resolve — PostgreSQL data model (PRD §17)
+// Campus Resolve — PostgreSQL-compatible data model (PRD §17)
+//
+// Target: PostgreSQL-compatible TiDB Cloud Starter (pgwire v3) for deployment,
+// with local PostgreSQL for offline development and tests.
 //
 // Conventions:
 //  * Table/column names are snake_case (map to Prisma @@map/@map).

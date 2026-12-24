@@ -1,43 +1,22 @@
 # ---------------------------------------------------------------------------
 # Campus Resolve — single-host deployment
 #
-#   cp .env.example .env      # set SESSION_SECRET, DATABASE_URL, APP_URL, CORS_ORIGINS
+#   cp .env.example .env      # set DATABASE_URL (TiDB Cloud), SESSION_SECRET, APP_URL, CORS_ORIGINS
 #   docker compose up -d --build
-#   docker compose exec api npx prisma migrate deploy
+#   docker compose exec api node scripts/apply-migrations.mjs
 #   docker compose exec api npm run seed:prod
 #
+# The database is PostgreSQL-compatible TiDB Cloud Starter over pgwire v3
+# (port 5432, `?sslmode=require`); there is no bundled database container.
 # See docs/operations.md for the full runbook.
 # ---------------------------------------------------------------------------
 
 services:
-  db:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-campus_resolve}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-campus_resolve}
-      POSTGRES_DB: ${POSTGRES_DB:-campus_resolve}
-    volumes:
-      - db-data:/var/lib/postgresql/data
-    healthcheck:
-      test:
-        [
-          'CMD-SHELL',
-          'pg_isready -U ${POSTGRES_USER:-campus_resolve} -d ${POSTGRES_DB:-campus_resolve}',
-        ]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-    networks: [campus]
-
   api:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
     restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       PORT: '4000'
@@ -46,7 +25,7 @@ services:
       CORS_ORIGINS: ${COMPOSE_CORS_ORIGINS:-http://localhost:8080}
       TRUST_PROXY: ${TRUST_PROXY:-true}
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-campus_resolve}:${POSTGRES_PASSWORD:-campus_resolve}@db:5432/${POSTGRES_DB:-campus_resolve}?schema=public}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must point to TiDB Cloud PostgreSQL-compatible endpoint}
       INSTITUTION_NAME: ${INSTITUTION_NAME:-Ghana Communication Technology University}
       INSTITUTION_EMAIL_DOMAINS: ${INSTITUTION_EMAIL_DOMAINS:-live.gctu.edu.gh}
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:-support@campusresolve.edu.gh}
@@ -92,16 +71,13 @@ services:
       context: .
       dockerfile: apps/api/Dockerfile
     restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
     command: ['node', 'dist/jobs/worker-entry.js']
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       APP_URL: ${COMPOSE_APP_URL:-http://localhost:8080}
       API_URL: ${COMPOSE_API_URL:-http://localhost:8080}
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-campus_resolve}:${POSTGRES_PASSWORD:-campus_resolve}@db:5432/${POSTGRES_DB:-campus_resolve}?schema=public}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must point to TiDB Cloud PostgreSQL-compatible endpoint}
       INSTITUTION_NAME: ${INSTITUTION_NAME:-Ghana Communication Technology University}
       INSTITUTION_EMAIL_DOMAINS: ${INSTITUTION_EMAIL_DOMAINS:-live.gctu.edu.gh}
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:-support@campusresolve.edu.gh}
@@ -146,7 +122,6 @@ services:
     networks: [campus]
 
 volumes:
-  db-data:
   attachments:
   backups:
 

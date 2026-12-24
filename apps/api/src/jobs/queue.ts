@@ -61,27 +61,44 @@ export function isUniqueViolation(error: unknown): boolean {
 /**
  * Atomically claims up to `limit` due jobs.
  *
- * `FOR UPDATE SKIP LOCKED` allows several workers to run concurrently without
- * ever processing the same job twice.
+ * PostgreSQL-compatible TiDB Cloud Starter does not support `FOR UPDATE SKIP
+ * LOCKED`, so candidate rows are claimed with a compare-and-swap `UPDATE ...
+ * WHERE status = 'PENDING'`. Only the worker whose update affects the row runs
+ * the job, which keeps multiple workers safe without row-skip locking.
  */
 export async function claimJobs(workerId: string, limit: number): Promise<Job[]> {
-  const rows = await prisma.$queryRaw<Job[]>`
-    UPDATE jobs
-       SET status = 'RUNNING',
-           "lockedBy" = ${workerId},
-           "lockedAt" = ${clock.now()},
-           attempts = attempts + 1,
-           "updatedAt" = ${clock.now()}
-     WHERE id IN (
-       SELECT id FROM jobs
-        WHERE status = 'PENDING' AND "runAt" <= ${clock.now()}
-        ORDER BY "runAt" ASC
-        LIMIT ${limit}
-        FOR UPDATE SKIP LOCKED
-     )
-     RETURNING *;
-  `;
-  return rows;
+  const now = clock.now();
+  const candidates = await prisma.job.findMany({
+    where: { status: 'PENDING', runAt: { lte: now } },
+    orderBy: [{ runAt: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+    take: limit * 2,
+  });
+
+  const claimed: Job[] = [];
+  for (const candidate of candidates) {
+    if (claimed.length >= limit) break;
+    const result = await prisma.job.updateMany({
+      where: { id: candidate.id, status: 'PENDING', runAt: { lte: clock.now() } },
+      data: {
+        status: 'RUNNING',
+        lockedBy: workerId,
+        lockedAt: now,
+        attempts: { increment: 1 },
+        updatedAt: now,
+      },
+    });
+    if (result.count === 1) {
+      claimed.push({
+        ...candidate,
+        status: 'RUNNING',
+        lockedBy: workerId,
+        lockedAt: now,
+        attempts: candidate.attempts + 1,
+        updatedAt: now,
+      });
+    }
+  }
+  return claimed;
 }
 
 export async function completeJob(jobId: string, result?: Record<string, unknown>): Promise<void> {

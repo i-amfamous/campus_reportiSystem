@@ -4,10 +4,14 @@
 # The live deployment in the "Campus Resolve" project (workspace: Famous Tech)
 # was created with the Render CLI:
 #
-#   render postgres create --project "Campus Resolve" --plan free ...
 #   render services create --environment-id <Campus Resolve / Production> ...
 #
-# This file mirrors that topology so it can be recreated or reviewed as
+# The database is PostgreSQL-compatible TiDB Cloud Starter
+# (https://docs.pingcap.com/tidbcloud/postgresql-compatibility/), reached over
+# pgwire v3 on port 5432 with `?sslmode=require`. Set DATABASE_URL on each
+# Render service to the TiDB Cloud connection string (see docs/operations.md).
+#
+# This file mirrors the service topology so it can be recreated or reviewed as
 # infrastructure as code. It is not currently linked to a Blueprint; a Blueprint
 # sync would adopt the existing services only with
 # `render ea blueprints create --existing-resources adopt`.
@@ -15,14 +19,6 @@
 # Free instances cannot run the background worker, cannot attach a persistent
 # disk, and sleep after 15 minutes of inactivity. See docs/operations.md §3.5.
 # ---------------------------------------------------------------------------
-
-databases:
-  - name: campus-resolve-db
-    plan: free
-    region: frankfurt
-    postgresMajorVersion: '16'
-    databaseName: campus_resolve_db
-    user: campus_resolve_db_user
 
 services:
   # Public entry point: serves the built web client and proxies /api to the API
@@ -53,15 +49,15 @@ services:
     healthCheckPath: /healthz
     buildCommand: npm ci --include=dev && npx prisma generate --schema apps/api/prisma/schema.prisma && npm run build --workspace @campus-resolve/api
     # Free plans cannot use a pre-deploy command, so the migrations and the
-    # idempotent seed run at boot instead.
-    startCommand: sh -c 'npx --no-install prisma migrate deploy --schema apps/api/prisma/schema.prisma && node apps/api/dist/seed.js && WORKER_INLINE=true node apps/api/dist/server.js'
+    # idempotent seed run at boot instead. Prisma's `migrate deploy` takes a
+    # PostgreSQL advisory lock, which TiDB Cloud Starter does not implement, so
+    # apply the SQL migrations directly through the pgwire connection.
+    startCommand: sh -c 'node scripts/apply-migrations.mjs && node apps/api/dist/seed.js && WORKER_INLINE=true node apps/api/dist/server.js'
     envVars:
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
-        fromDatabase:
-          name: campus-resolve-db
-          property: connectionString
+        sync: false
       - key: APP_URL
         value: https://campus-resolve-web.onrender.com
       - key: API_URL
@@ -121,9 +117,7 @@ services:
   #     - key: NODE_ENV
   #       value: production
   #     - key: DATABASE_URL
-  #       fromDatabase:
-  #         name: campus-resolve-db
-  #         property: connectionString
+  #       sync: false
   #     - key: APP_URL
   #       value: https://campus-resolve-web.onrender.com
   #     - key: SESSION_SECRET
